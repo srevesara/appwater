@@ -1,6 +1,6 @@
 // ตัวช่วยสำหรับการทดสอบ: เปิด wrangler dev พร้อมฐานข้อมูล D1 ในเครื่องแยกเฉพาะชุดทดสอบ
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
 
@@ -17,13 +17,27 @@ function freePort() {
   });
 }
 
+/** TEST_WITH_R2=1 → ทดสอบโหมดเก็บรูปใน R2 (สร้าง wrangler.test-r2.toml ที่เปิดบล็อก R2) ไม่งั้นทดสอบโหมดเก็บรูปใน D1 */
+function configArgs() {
+  if (process.env.TEST_WITH_R2 !== '1') return [];
+  const src = readFileSync(join(ROOT, 'wrangler.toml'), 'utf8')
+    .replace('# [[r2_buckets]]', '[[r2_buckets]]')
+    .replace('# binding = "PHOTOS"', 'binding = "PHOTOS"')
+    .replace('# bucket_name = "choengthale-water-photos"', 'bucket_name = "choengthale-water-photos"');
+  if (!src.includes('\n[[r2_buckets]]')) throw new Error('ไม่พบบล็อก R2 ใน wrangler.toml');
+  writeFileSync(join(ROOT, 'wrangler.test-r2.toml'), src);
+  return ['--config', 'wrangler.test-r2.toml'];
+}
+
 export async function startServer() {
+  mkdirSync(join(ROOT, '.wrangler'), { recursive: true });
   const persist = mkdtempSync(join(ROOT, '.wrangler', 'test-'));
-  execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', persist], {
+  const cfg = configArgs();
+  execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', persist, ...cfg], {
     cwd: ROOT, stdio: 'pipe', env: { ...process.env, CI: '1' },
   });
   const port = await freePort();
-  const proc = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist,
+  const proc = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', persist, ...cfg,
     '--var', `REGISTRATION_CODE:${REG_CODE}`, '--show-interactive-dev-session=false'], {
     cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, CI: '1' }, detached: true,
   });

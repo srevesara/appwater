@@ -3,7 +3,7 @@
 // - จำกัดจำนวนครั้งที่ลองผิด แล้วล็อกชั่วคราว
 // - โหมดแอดมินผูกกับเซสชัน (คุกกี้เดิม) และหมดอายุเอง
 import { HttpError } from './util.js';
-import { hashPassword, verifyPassword } from './auth.js';
+import { hashPassword, verifyPassword, iterationsFor } from './auth.js';
 
 export const ADMIN_MINUTES = 30;
 const MAX_FAILED = 5;
@@ -33,7 +33,7 @@ export async function setupAdmin(env, user, body) {
     throw new HttpError(403, 'รหัสผ่านเข้าสู่ระบบไม่ถูกต้อง', { account_password: 'รหัสผ่านเข้าสู่ระบบไม่ถูกต้อง' });
   }
   checkNewPassword(body.password, body.confirm);
-  const hash = await hashPassword(body.password);
+  const hash = await hashPassword(body.password, iterationsFor(env));
   // ตั้งได้ครั้งเดียว: เงื่อนไข admin_hash IS NULL กันการเขียนทับพร้อมกันจากสองเครื่อง
   const res = await env.DB.prepare('UPDATE users SET admin_hash = ?1, admin_failed = 0, admin_locked_until = NULL WHERE id = ?2 AND admin_hash IS NULL')
     .bind(hash, user.id)
@@ -74,7 +74,7 @@ export async function adminLogout(env, user) {
 export async function changeAdmin(env, user, body) {
   await adminLogin(env, user, { password: body.current });
   checkNewPassword(body.password, body.confirm);
-  const hash = await hashPassword(body.password);
+  const hash = await hashPassword(body.password, iterationsFor(env));
   await env.DB.prepare('UPDATE users SET admin_hash = ?1 WHERE id = ?2').bind(hash, user.id).run();
   // ยกเลิกโหมดแอดมินในเครื่องอื่นของบัญชีนี้ คงไว้เฉพาะเครื่องที่เปลี่ยนรหัส
   await env.DB.prepare('UPDATE sessions SET admin_until = NULL WHERE user_id = ?1 AND token_hash <> ?2')

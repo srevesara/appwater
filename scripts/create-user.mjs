@@ -49,7 +49,8 @@ if (password.length < 8) {
   process.exit(1);
 }
 
-const iterations = 100000;
+// ต้องตรงกับ PBKDF2_ITERATIONS ใน wrangler.toml (ค่าเริ่มต้น 20000 เหมาะกับแพ็กเกจฟรี)
+const iterations = Math.min(100000, Math.max(1000, Number(process.env.PBKDF2_ITERATIONS) || 20000));
 const salt = randomBytes(16);
 const hash = pbkdf2Sync(password, salt, iterations, 32, 'sha256');
 const stored = `pbkdf2-sha256$${iterations}$${salt.toString('base64')}$${hash.toString('base64')}`;

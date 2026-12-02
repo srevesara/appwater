@@ -1,4 +1,5 @@
-# อบต.เชิงทะเล · ระบบสำรวจและประเมินสุขาภิบาลตู้น้ำหยอดเหรียญ — Cloudflare Workers + D1 + R2
+# อบต.เชิงทะเล · ระบบสำรวจและประเมินสุขาภิบาลตู้น้ำหยอดเหรียญ — Cloudflare Workers + D1 (+ R2 ถ้าต้องการ)
+# ค่าเริ่มต้นนี้ใช้แพ็กเกจฟรีของ Cloudflare ได้ทั้งหมด โดยไม่ต้องผูกบัตร
 name = "choengthale-water"
 main = "src/index.js"
 compatibility_date = "2025-09-01"
@@ -17,10 +18,20 @@ database_name = "choengthale-water"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
-# รูปถ่ายเก็บใน R2 (bucket ส่วนตัว ไม่เปิดสาธารณะ) สร้างด้วย: npx wrangler r2 bucket create choengthale-water-photos
-[[r2_buckets]]
-binding = "PHOTOS"
-bucket_name = "choengthale-water-photos"
+[vars]
+# จำนวนรอบแฮชรหัสผ่าน (PBKDF2) — 20000 พอดีกับข้อจำกัด CPU ของแพ็กเกจฟรี
+# ถ้าใช้ Workers Paid เพิ่มได้สูงสุด 100000 (บัญชีเดิมยังเข้าสู่ระบบได้ เพราะจำนวนรอบเก็บไว้ในแฮชแต่ละอัน)
+PBKDF2_ITERATIONS = "20000"
+
+# ---------------------------------------------------------------------------
+# รูปถ่าย: ค่าเริ่มต้นเก็บในฐานข้อมูล D1 (ฟรี ไม่ต้องผูกบัตร)
+# ถ้าต้องการเก็บใน R2 (รองรับรูปจำนวนมากกว่า ต้องเปิดใช้ R2 ซึ่ง Cloudflare ขอข้อมูลบัตร)
+# ให้สร้าง bucket ด้วย  npx wrangler r2 bucket create choengthale-water-photos
+# แล้วลบเครื่องหมาย # หน้า 3 บรรทัดด้านล่าง — รูปเดิมที่อยู่ใน D1 ยังเปิดดูได้ตามปกติ
+# [[r2_buckets]]
+# binding = "PHOTOS"
+# bucket_name = "choengthale-water-photos"
+# ---------------------------------------------------------------------------
 
 [observability]
 enabled = true

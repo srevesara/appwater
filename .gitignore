@@ -5,3 +5,4 @@ test-results/
 playwright-report/
 *.log
 *.zip
+wrangler.test-r2.toml

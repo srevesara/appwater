@@ -283,13 +283,15 @@ INSERT INTO water_inspections (user_id, client_id, kiosk_code, location, inspect
 INSERT INTO chlorine_tests (user_id, client_id, sample_point, test_date, free_chlorine, value_text, inspector) VALUES (1, 'old-0000003', 'จุดเก่า', '2025-01-01', 0.5, '0.50', 'คนเก่า');`);
     run(['--file', seed]);
     run(['--file', 'migrations/0002_survey_admin_photos_kiosks.sql']);
-    const out = JSON.parse(run(['--json', '--command', "SELECT (SELECT COUNT(*) FROM water_inspections) AS w, (SELECT COUNT(*) FROM chlorine_tests) AS c, (SELECT value_text FROM chlorine_tests) AS v, (SELECT photo_ids FROM water_inspections LIMIT 1) AS p, (SELECT json_group_array(json_object('code', code, 'location', location, 'lat', lat)) FROM kiosks) AS k, (SELECT COUNT(*) FROM surveys) AS s"]));
+    run(['--file', 'migrations/0003_photo_blobs.sql']);
+    const out = JSON.parse(run(['--json', '--command', "SELECT (SELECT COUNT(*) FROM water_inspections) AS w, (SELECT COUNT(*) FROM chlorine_tests) AS c, (SELECT value_text FROM chlorine_tests) AS v, (SELECT photo_ids FROM water_inspections LIMIT 1) AS p, (SELECT json_group_array(json_object('code', code, 'location', location, 'lat', lat)) FROM kiosks) AS k, (SELECT COUNT(*) FROM surveys) AS s, (SELECT COUNT(*) FROM photo_blobs) AS b"]));
     const row = out[0].results[0];
     assert.equal(row.w, 2);
     assert.equal(row.c, 1);
     assert.equal(row.v, '0.50');
     assert.equal(row.p, '[]');
     assert.equal(row.s, 0);
+    assert.equal(row.b, 0);
     assert.deepEqual(JSON.parse(row.k), [{ code: 'OLD-1', location: 'สถานที่ล่าสุด', lat: 7.99 }]);
   });
 });
