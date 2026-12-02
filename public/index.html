@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ระบบสำรวจและประเมินสุขาภิบาลตู้น้ำหยอดเหรียญ · อบต.เชิงทะเล</title>
+  <meta name="description" content="ระบบสำรวจและประเมินสุขาภิบาลตู้น้ำหยอดเหรียญ กองสาธารณสุขและสิ่งแวดล้อม องค์การบริหารส่วนตำบลเชิงทะเล">
+  <meta name="theme-color" content="#0b2f6b">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">ข้ามไปยังเนื้อหา</a>
+
+  <header class="site-header no-print">
+    <div class="header-inner">
+      <button type="button" class="menu-toggle" id="menu-toggle" aria-controls="tabs" aria-expanded="false" hidden><span aria-hidden="true">☰</span> เมนู</button>
+      <a class="brand" href="#home" aria-label="กลับหน้าแรก">
+        <svg class="brand-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c-5 7-9 11.5-9 16.5A9 9 0 0 0 25 19.5C25 14.5 21 10 16 3z" fill="currentColor"/></svg>
+        <span class="brand-text">
+          <span class="org-name">กองสาธารณสุขและสิ่งแวดล้อม · องค์การบริหารส่วนตำบลเชิงทะเล</span>
+          <span class="app-title">ระบบสำรวจและประเมินสุขาภิบาลตู้น้ำหยอดเหรียญ</span>
+        </span>
+      </a>
+      <div class="user-box" id="user-box" hidden>
+        <span class="user-name" id="user-name"></span>
+        <button type="button" class="btn btn-admin btn-sm" id="admin-btn">เข้าสู่ระบบแอดมิน</button>
+        <div class="admin-menu" id="admin-menu" hidden>
+          <button type="button" class="btn btn-admin-on btn-sm" id="admin-menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="admin-menu-list">โหมดแอดมิน ▾</button>
+          <div class="menu-list" id="admin-menu-list" role="menu" hidden>
+            <p class="menu-note" id="admin-until"></p>
+            <button type="button" role="menuitem" id="admin-change-btn">เปลี่ยนรหัสแอดมิน</button>
+            <button type="button" role="menuitem" id="admin-exit-btn">ออกจากโหมดแอดมิน</button>
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost-light btn-sm" id="logout-btn">ออกจากระบบ</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout" id="layout">
+  <nav class="sidenav no-print" id="tabs" aria-label="เมนูหลัก" hidden>
+    <div class="sidenav-head">
+      <span class="sidenav-title">เมนู</span>
+      <button type="button" class="sidenav-close" id="menu-close" aria-label="ปิดเมนู">×</button>
+    </div>
+    <a href="#home" class="tab" data-tab="home"><span class="tab-icon" aria-hidden="true">🏠</span>หน้าแรก</a>
+    <div class="tab-group">
+      <a href="#survey/new" class="tab tab-main" data-tab="survey"><span class="tab-icon" aria-hidden="true">📋</span>สำรวจสุขาภิบาลตู้น้ำ</a>
+      <div class="side-subs">
+        <a href="#survey/new" class="side-sub" data-sub="new">กรอกแบบสำรวจ</a>
+        <a href="#survey/history" class="side-sub" data-sub="history">ประวัติการประเมิน</a>
+        <a href="#survey/summary" class="side-sub" data-sub="summary">สรุปรายหมู่บ้าน</a>
+      </div>
+    </div>
+    <a href="#water" class="tab" data-tab="water"><span class="tab-icon" aria-hidden="true">🚰</span>ตรวจตู้น้ำ</a>
+    <a href="#chlorine" class="tab" data-tab="chlorine"><span class="tab-icon" aria-hidden="true">🧪</span>ตรวจคลอรีน</a>
+    <a href="#kiosks" class="tab" data-tab="kiosks"><span class="tab-icon" aria-hidden="true">🗺️</span>ทะเบียนตู้น้ำ</a>
+  </nav>
+  <div class="nav-backdrop no-print" id="nav-backdrop" hidden></div>
+
+  <main id="main" tabindex="-1">
+    <div id="loading-view" class="center-msg" role="status">กำลังโหลด…</div>
+
+    <!-- ===================== เข้าสู่ระบบ ===================== -->
+    <section id="login-view" class="auth-wrap" hidden>
+      <div class="card auth-card">
+        <p class="auth-org">กองสาธารณสุขและสิ่งแวดล้อม<br>องค์การบริหารส่วนตำบลเชิงทะเล</p>
+        <h1 class="h2">เข้าสู่ระบบ</h1>
+        <p class="muted">ระบบส่วนตัวสำหรับเจ้าหน้าที่ ใช้บัญชีเดียวกันได้ทั้งบนมือถือและคอมพิวเตอร์</p>
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="login-username">ชื่อผู้ใช้</label>
+            <input id="login-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          </div>
+          <div class="field">
+            <label for="login-password">รหัสผ่าน</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+          </div>
+          <p class="form-error" id="login-error" role="alert" hidden></p>
+          <button class="btn btn-primary btn-block" type="submit">เข้าสู่ระบบ</button>
+        </form>
+        <div id="register-box" hidden>
+          <hr>
+          <details>
+            <summary>สมัครบัญชีเจ้าหน้าที่ (ต้องมีรหัสลงทะเบียน)</summary>
+            <form id="register-form" novalidate>
+              <div class="field"><label for="reg-display">ชื่อ-นามสกุล</label><input id="reg-display" name="display_name" autocomplete="name" required maxlength="100"></div>
+              <div class="field"><label for="reg-username">ชื่อผู้ใช้ (อักษรอังกฤษ/ตัวเลข)</label><input id="reg-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+              <div class="field"><label for="reg-password">รหัสผ่าน (อย่างน้อย 8 ตัว)</label><input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
+              <div class="field"><label for="reg-code">รหัสลงทะเบียนจากผู้ดูแลระบบ</label><input id="reg-code" name="code" autocomplete="off" required></div>
+              <p class="form-error" id="register-error" role="alert" hidden></p>
+              <button class="btn btn-secondary btn-block" type="submit">สมัครและเข้าสู่ระบบ</button>
+            </form>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== หน้าแรก ===================== -->
+    <section id="view-home" class="view" hidden aria-labelledby="home-h">
+      <div class="hero">
+        <p class="hero-org">กองสาธารณสุขและสิ่งแวดล้อม · องค์การบริหารส่วนตำบลเชิงทะเล</p>
+        <h1 id="home-h" class="hero-title">ระบบสำรวจและประเมินสุขาภิบาลตู้น้ำหยอดเหรียญ</h1>
+        <p class="hero-sub">สวัสดี <span id="home-name"></span></p>
+      </div>
+
+      <div class="main-menu card">
+        <div class="main-menu-head">
+          <h2 class="h2">สำรวจสุขาภิบาลตู้น้ำ</h2>
+          <span class="badge st-info">เมนูหลัก</span>
+        </div>
+        <p class="muted">แบบสำรวจข้อมูลตู้น้ำหยอดเหรียญ ตามโครงการเฝ้าระวังคุณภาพน้ำตู้หยอดเหรียญ ประจำปีงบประมาณ พ.ศ. 2569</p>
+        <div class="main-menu-links">
+          <a class="menu-tile" href="#survey/new"><span class="menu-tile-icon" aria-hidden="true">📝</span><span class="menu-tile-title">กรอกแบบสำรวจ</span><span class="menu-tile-desc">ประเมิน 10 ข้อ แนบรูป ลงลายเซ็น</span></a>
+          <a class="menu-tile" href="#survey/history"><span class="menu-tile-icon" aria-hidden="true">📚</span><span class="menu-tile-title">ประวัติการประเมิน</span><span class="menu-tile-desc">ค้นหา ดูผล PDF/พิมพ์ ส่งออก Excel</span></a>
+          <a class="menu-tile" href="#survey/summary"><span class="menu-tile-icon" aria-hidden="true">📊</span><span class="menu-tile-title">สรุปรายหมู่บ้าน</span><span class="menu-tile-desc">ร้อยละที่ผ่านของ 6 หมู่บ้าน</span></a>
+        </div>
+        <div class="stats stats-3" id="home-survey-stats" aria-live="polite"></div>
+      </div>
+
+      <h2 class="h3">งานตรวจอื่น ๆ</h2>
+      <div class="home-cards">
+        <a class="home-card" href="#water"><span class="home-card-title">ตรวจตู้น้ำ</span><span class="home-card-desc">ตรวจประจำแบบย่อ 6 รายการ นัดติดตาม ส่งออก CSV</span></a>
+        <a class="home-card" href="#chlorine"><span class="home-card-title">ตรวจคลอรีน</span><span class="home-card-desc">ค่าคลอรีนอิสระคงเหลือ (มก./ล.) ตามจุดเก็บตัวอย่าง</span></a>
+        <a class="home-card" href="#kiosks"><span class="home-card-title">ทะเบียนตู้น้ำ</span><span class="home-card-desc">รหัสตู้ สถานที่ พิกัด และแผนที่ตู้ทั้งหมด</span></a>
+      </div>
+      <h2 class="h3">สรุปตู้น้ำ (ผลตรวจประจำล่าสุดของแต่ละตู้)</h2>
+      <div class="stats" id="home-stats" aria-live="polite"></div>
+
+      <div class="card migrate-card" id="migrate-card" hidden>
+        <h2 class="h3">พบประวัติจากเวอร์ชันเดิมในเบราว์เซอร์นี้</h2>
+        <p id="migrate-desc"></p>
+        <p class="muted small">ระบบจะไม่สร้างรายการซ้ำ แม้กดย้ายหลายครั้ง ข้อมูลเดิมในเบราว์เซอร์จะยังอยู่ไม่ถูกลบ</p>
+        <button type="button" class="btn btn-secondary" id="migrate-btn">ย้ายประวัติขึ้นฐานข้อมูลออนไลน์</button>
+        <p id="migrate-result" role="status"></p>
+      </div>
+    </section>
+
+    <!-- ===================== สำรวจสุขาภิบาลตู้น้ำ ===================== -->
+    <section id="view-survey" class="view" hidden aria-labelledby="survey-h">
+      <div class="view-head no-print">
+        <h1 id="survey-h" class="h1">สำรวจสุขาภิบาลตู้น้ำ</h1>
+      </div>
+      <nav class="subtabs no-print" aria-label="เมนูสำรวจสุขาภิบาลตู้น้ำ">
+        <a href="#survey/new" class="subtab" data-sub="new">กรอกแบบสำรวจ</a>
+        <a href="#survey/history" class="subtab" data-sub="history">ประวัติการประเมิน</a>
+        <a href="#survey/summary" class="subtab" data-sub="summary">สรุปรายหมู่บ้าน</a>
+      </nav>
+
+      <!-- กรอก / แก้ไข -->
+      <div class="sub-view" id="survey-form-view" hidden>
+        <div class="saved-panel card" id="survey-saved" hidden>
+          <h2 class="h2">✓ บันทึกแบบประเมินเรียบร้อย</h2>
+          <p id="survey-saved-text"></p>
+          <div class="form-actions">
+            <a class="btn btn-primary" id="survey-saved-view" href="#survey/history">ดูผลประเมิน</a>
+            <button type="button" class="btn btn-ghost" id="survey-saved-new">กรอกแบบสำรวจใหม่</button>
+          </div>
+        </div>
+        <p class="edit-banner" id="survey-edit-banner" hidden></p>
+        <form id="survey-form" novalidate></form>
+      </div>
+
+      <!-- ประวัติ -->
+      <div class="sub-view" id="survey-history-view" hidden>
+        <div class="card">
+          <h2 class="h2">ประวัติการประเมิน</h2>
+          <form class="filters filters-survey" id="survey-filters" role="search" aria-label="ค้นหาแบบประเมิน">
+            <div class="field field-grow">
+              <label for="sf-q">ค้นหา</label>
+              <input id="sf-q" name="q" type="search" placeholder="ลำดับที่ ชื่อเจ้าของ เลขที่ หรือซอย" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="sf-moo">หมู่บ้าน</label>
+              <select id="sf-moo" name="moo"></select>
+            </div>
+            <div class="filter-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="sf-clear">ล้างตัวกรอง</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="sf-xlsx">ส่งออก Excel</button>
+            </div>
+          </form>
+          <p class="muted" id="survey-count" role="status"></p>
+          <div id="survey-list" class="record-list"></div>
+        </div>
+      </div>
+
+      <!-- สรุปรายหมู่บ้าน -->
+      <div class="sub-view" id="survey-summary-view" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2 class="h2">สรุปรายหมู่บ้าน</h2>
+            <button type="button" class="btn btn-secondary btn-sm" id="summary-xlsx">ส่งออก Excel</button>
+          </div>
+          <p class="muted small">ร้อยละที่ผ่าน = จำนวนข้อที่ผ่านทั้งหมด ÷ (จำนวนแบบประเมิน × 10) × 100</p>
+          <div class="stats stats-3" id="summary-overall"></div>
+          <div class="table-wrap">
+            <table class="data-table" id="summary-table">
+              <caption class="visually-hidden">สรุปผลการประเมินรายหมู่บ้าน</caption>
+              <thead><tr><th scope="col">หมู่ที่</th><th scope="col">หมู่บ้าน</th><th scope="col">จำนวนแบบประเมิน</th><th scope="col">จำนวนข้อที่ผ่าน</th><th scope="col">จำนวนข้อที่ไม่ผ่าน</th><th scope="col">ร้อยละที่ผ่าน</th></tr></thead>
+              <tbody></tbody>
+              <tfoot></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ดูผลประเมิน (รายงาน A4) -->
+      <div class="sub-view" id="survey-report-view" hidden>
+        <div class="report-toolbar card no-print">
+          <a class="btn btn-ghost btn-sm" href="#survey/history">← กลับไปประวัติ</a>
+          <button type="button" class="btn btn-primary btn-sm" id="report-pdf">ดาวน์โหลด PDF</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="report-print">พิมพ์ A4</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="report-edit">แก้ไข (ต้องใช้รหัสแอดมิน)</button>
+          <span class="muted small" id="report-status" role="status"></span>
+        </div>
+        <div class="report-viewport" id="report-viewport">
+          <div class="report-scale" id="report-scale">
+            <div class="report-pages" id="report-pages"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ตรวจตู้น้ำ ===================== -->
+    <section id="view-water" class="view" hidden aria-labelledby="water-h">
+      <div class="view-head">
+        <h1 id="water-h" class="h1">ตรวจตู้น้ำ</h1>
+        <div class="jump">
+          <a href="#water" class="btn btn-ghost btn-sm" data-jump="water-form-card">บันทึกผลตรวจ</a>
+          <a href="#water" class="btn btn-ghost btn-sm" data-jump="water-history-card">ประวัติ</a>
+        </div>
+      </div>
+      <div class="stats" id="water-stats" aria-live="polite"></div>
+
+      <div class="card" id="water-form-card">
+        <div class="card-head">
+          <h2 class="h2" id="water-form-title">บันทึกผลตรวจตู้น้ำ</h2>
+          <span class="badge" id="water-live-status" aria-live="polite"></span>
+        </div>
+        <p class="edit-banner" id="water-edit-banner" hidden>กำลังแก้ไขรายการเดิม — การบันทึกจะอัปเดตรายการนี้ ไม่สร้างรายการใหม่</p>
+        <form id="water-form" novalidate>
+          <div class="grid-2">
+            <div class="field">
+              <label for="w-kiosk">รหัสตู้ <span class="req" aria-hidden="true">*</span></label>
+              <input id="w-kiosk" name="kiosk_code" required maxlength="40" list="kiosk-codes" autocomplete="off" autocapitalize="characters" placeholder="เช่น CT-001">
+              <datalist id="kiosk-codes"></datalist>
+              <p class="field-error" data-err="kiosk_code"></p>
+            </div>
+            <div class="field">
+              <label for="w-location">สถานที่ตั้ง <span class="req" aria-hidden="true">*</span></label>
+              <input id="w-location" name="location" required maxlength="200" placeholder="เช่น หน้าตลาดบ้านเชิงทะเล">
+              <p class="field-error" data-err="location"></p>
+            </div>
+            <div class="field">
+              <label for="w-date">วันที่ตรวจ <span class="req" aria-hidden="true">*</span></label>
+              <input id="w-date" name="inspect_date" type="date" required>
+              <p class="field-error" data-err="inspect_date"></p>
+            </div>
+            <div class="field">
+              <label for="w-inspector">ชื่อผู้ตรวจ <span class="req" aria-hidden="true">*</span></label>
+              <input id="w-inspector" name="inspector" required maxlength="100" autocomplete="name">
+              <p class="field-error" data-err="inspector"></p>
+            </div>
+          </div>
+
+          <fieldset class="checklist">
+            <legend class="h3">รายการตรวจ <span class="muted small">(แตะเลือกผลแต่ละข้อ อย่างน้อย 1 ข้อ)</span></legend>
+            <div class="checklist-tools">
+              <button type="button" class="btn btn-ghost btn-sm" id="w-all-pass">ติ๊กผ่านทุกข้อ</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="w-all-reset">ตั้งเป็นยังไม่ได้ตรวจทั้งหมด</button>
+            </div>
+            <div id="w-items"></div>
+            <p class="field-error" data-err="items"></p>
+          </fieldset>
+
+          <div class="follow-box" id="w-follow-box" hidden>
+            <p class="follow-hint">มีข้อที่ต้องแก้ไขหรือยังไม่ได้ตรวจ — ผลตรวจนี้ <strong>ต้องติดตาม</strong></p>
+            <div class="grid-2">
+              <div class="field">
+                <label for="w-follow-date">วันนัดติดตาม (ไม่บังคับ)</label>
+                <input id="w-follow-date" name="follow_up_date" type="date">
+                <p class="field-error" data-err="follow_up_date"></p>
+              </div>
+              <div class="field field-check">
+                <label class="check-label" for="w-follow-done">
+                  <input type="checkbox" id="w-follow-done" name="follow_up_done">
+                  <span>ติดตามเสร็จแล้ว</span>
+                </label>
+                <p class="muted small">ผลตรวจรายข้อจะถูกเก็บไว้ตามที่บันทึก</p>
+              </div>
+            </div>
+          </div>
+
+          <fieldset class="map-box" id="water-map-box">
+            <legend class="h3">พิกัดตู้ (ไม่บังคับ)</legend>
+            <p class="muted small">แตะบนแผนที่เพื่อปักหมุดตู้ หรือกรอกละติจูด/ลองจิจูดเอง
+              <span class="legend"><span class="dot dot-blue"></span>ตำแหน่งของฉัน <span class="dot dot-orange"></span>พิกัดที่กำลังเลือก <span class="dot dot-green"></span>ตู้ที่บันทึกแล้ว</span>
+            </p>
+            <div class="map-buttons">
+              <button type="button" class="btn btn-secondary btn-sm" data-gps>แสดงตำแหน่งของฉัน (GPS)</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-pin-me disabled>ปักหมุดตู้ที่จุดของฉัน</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-fit>ดูฉันและหมุดตู้</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-clear>ล้างหมุดตู้</button>
+            </div>
+            <p class="gps-status" data-gps-status role="status"></p>
+            <div class="map" id="water-map" data-map role="application" aria-label="แผนที่สำหรับปักหมุดตู้น้ำ"></div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="w-lat">ละติจูด</label>
+                <input id="w-lat" name="lat" data-lat inputmode="decimal" autocomplete="off" placeholder="เช่น 7.9934">
+                <p class="field-error" data-err="lat"></p>
+              </div>
+              <div class="field">
+                <label for="w-lng">ลองจิจูด</label>
+                <input id="w-lng" name="lng" data-lng inputmode="decimal" autocomplete="off" placeholder="เช่น 98.2969">
+                <p class="field-error" data-err="lng"></p>
+              </div>
+            </div>
+            <p class="field-error" data-err="coords"></p>
+          </fieldset>
+
+          <div class="field">
+            <label for="w-notes">หมายเหตุ (ปัญหาที่พบ / การแก้ไข)</label>
+            <textarea id="w-notes" name="notes" rows="3" maxlength="2000"></textarea>
+            <p class="field-error" data-err="notes"></p>
+          </div>
+          <fieldset class="field">
+            <legend class="label-like">รูปถ่าย (ไม่บังคับ)</legend>
+            <div id="w-photos"></div>
+            <p class="field-error" data-err="photos"></p>
+          </fieldset>
+
+          <p class="form-error" id="water-form-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="water-save-btn">บันทึกผลตรวจ</button>
+            <button type="button" class="btn btn-ghost" id="water-cancel-edit" hidden>ยกเลิกการแก้ไข</button>
+            <button type="button" class="btn btn-ghost" id="water-reset">ล้างฟอร์ม</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card" id="water-history-card">
+        <h2 class="h2">ประวัติผลตรวจตู้น้ำ</h2>
+        <form class="filters" id="water-filters" role="search" aria-label="ค้นหาและกรองประวัติตรวจตู้น้ำ">
+          <div class="field field-grow">
+            <label for="f-q">ค้นหาประวัติตู้</label>
+            <input id="f-q" name="q" type="search" placeholder="รหัสตู้ สถานที่ หรือชื่อผู้ตรวจ" autocomplete="off">
+          </div>
+          <div class="field"><label for="f-from">ตั้งแต่วันที่</label><input id="f-from" name="from" type="date"></div>
+          <div class="field"><label for="f-to">ถึงวันที่</label><input id="f-to" name="to" type="date"></div>
+          <div class="field">
+            <label for="f-status">สถานะ</label>
+            <select id="f-status" name="status">
+              <option value="">ทุกสถานะ</option>
+              <option value="pass">ผ่าน</option>
+              <option value="follow">ต้องติดตาม</option>
+              <option value="done">ติดตามเสร็จแล้ว</option>
+            </select>
+          </div>
+          <div class="field field-check">
+            <label class="check-label" for="f-latest"><input type="checkbox" id="f-latest" name="latest" value="1"><span>เฉพาะผลตรวจล่าสุดของแต่ละตู้</span></label>
+          </div>
+          <div class="filter-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="f-clear">ล้างตัวกรอง</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="f-csv">ส่งออก CSV</button>
+          </div>
+        </form>
+        <p class="muted" id="water-count" role="status"></p>
+        <div id="water-list" class="record-list"></div>
+      </div>
+    </section>
+
+    <!-- ===================== ตรวจคลอรีน ===================== -->
+    <section id="view-chlorine" class="view" hidden aria-labelledby="chl-h">
+      <div class="view-head"><h1 id="chl-h" class="h1">ตรวจคลอรีน</h1></div>
+      <div class="card">
+        <h2 class="h2">บันทึกค่าคลอรีนอิสระคงเหลือ</h2>
+        <form id="chlorine-form" novalidate>
+          <div class="grid-2">
+            <div class="field">
+              <label for="c-point">จุดเก็บตัวอย่าง <span class="req" aria-hidden="true">*</span></label>
+              <input id="c-point" name="sample_point" required maxlength="200" list="point-list" autocomplete="off" placeholder="เช่น ก๊อกปลายท่อ หมู่ 2">
+              <datalist id="point-list"></datalist>
+              <p class="field-error" data-err="sample_point"></p>
+            </div>
+            <div class="field">
+              <label for="c-date">วันที่ตรวจ <span class="req" aria-hidden="true">*</span></label>
+              <input id="c-date" name="test_date" type="date" required>
+              <p class="field-error" data-err="test_date"></p>
+            </div>
+            <div class="field">
+              <label for="c-value">ค่าคลอรีนอิสระคงเหลือ (มก./ล.) <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-unit">
+                <input id="c-value" name="free_chlorine" inputmode="decimal" required autocomplete="off" placeholder="เช่น 0 หรือ 0.5">
+                <span class="unit">มก./ล.</span>
+              </div>
+              <p class="field-error" data-err="free_chlorine"></p>
+            </div>
+            <div class="field">
+              <label for="c-inspector">ชื่อผู้ตรวจ <span class="req" aria-hidden="true">*</span></label>
+              <input id="c-inspector" name="inspector" required maxlength="100" autocomplete="name">
+              <p class="field-error" data-err="inspector"></p>
+            </div>
+          </div>
+          <div class="field">
+            <label for="c-notes">หมายเหตุ (ไม่บังคับ)</label>
+            <textarea id="c-notes" name="notes" rows="2" maxlength="2000"></textarea>
+            <p class="field-error" data-err="notes"></p>
+          </div>
+          <fieldset class="field">
+            <legend class="label-like">รูปถ่าย (ไม่บังคับ)</legend>
+            <div id="c-photos"></div>
+            <p class="field-error" data-err="photos"></p>
+          </fieldset>
+          <p class="muted small">ระบบรายงานค่าที่วัดได้ตามที่กรอก ยังไม่ประเมินผ่าน/ไม่ผ่าน จนกว่าหน่วยงานจะกำหนดเกณฑ์</p>
+          <p class="form-error" id="chlorine-form-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="chlorine-save-btn">บันทึกค่าคลอรีน</button>
+            <button type="button" class="btn btn-ghost" id="chlorine-reset">ล้างฟอร์ม</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <h2 class="h2">ประวัติผลตรวจคลอรีน</h2>
+        <p class="muted" id="chlorine-count" role="status"></p>
+        <div id="chlorine-list" class="record-list"></div>
+      </div>
+    </section>
+
+    <!-- ===================== ทะเบียนตู้น้ำ ===================== -->
+    <section id="view-kiosks" class="view" hidden aria-labelledby="kiosk-h">
+      <div class="view-head"><h1 id="kiosk-h" class="h1">ทะเบียนตู้น้ำ</h1></div>
+      <div class="card">
+        <div class="card-head">
+          <h2 class="h2" id="kiosk-form-title">เพิ่มตู้น้ำ</h2>
+        </div>
+        <form id="kiosk-form" novalidate>
+          <div class="grid-2">
+            <div class="field">
+              <label for="k-code">รหัสตู้ <span class="req" aria-hidden="true">*</span></label>
+              <input id="k-code" name="code" required maxlength="40" autocomplete="off" autocapitalize="characters" placeholder="เช่น CT-001">
+              <p class="field-error" data-err="code"></p>
+            </div>
+            <div class="field">
+              <label for="k-location">สถานที่ <span class="req" aria-hidden="true">*</span></label>
+              <input id="k-location" name="location" required maxlength="200">
+              <p class="field-error" data-err="location"></p>
+            </div>
+          </div>
+          <div class="map-box" id="kiosk-map-box">
+            <p class="muted small">แตะบนแผนที่เพื่อเลือกพิกัด หรือกรอกเอง · กดหมุดสีเขียวเพื่อเปิดฟอร์มตรวจตู้นั้น
+              <span class="legend"><span class="dot dot-blue"></span>ตำแหน่งของฉัน <span class="dot dot-orange"></span>พิกัดที่กำลังเลือก <span class="dot dot-green"></span>ตู้ที่บันทึกแล้ว</span>
+            </p>
+            <div class="map-buttons">
+              <button type="button" class="btn btn-secondary btn-sm" data-gps>แสดงตำแหน่งของฉัน (GPS)</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-pin-me disabled>ปักหมุดตู้ที่จุดของฉัน</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-fit>ดูฉันและหมุดตู้</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-clear>ล้างหมุดตู้</button>
+            </div>
+            <p class="gps-status" data-gps-status role="status"></p>
+            <div class="map" id="kiosk-map" data-map role="application" aria-label="แผนที่ทะเบียนตู้น้ำ"></div>
+            <div class="grid-2">
+              <div class="field"><label for="k-lat">ละติจูด</label><input id="k-lat" name="lat" data-lat inputmode="decimal" autocomplete="off"><p class="field-error" data-err="lat"></p></div>
+              <div class="field"><label for="k-lng">ลองจิจูด</label><input id="k-lng" name="lng" data-lng inputmode="decimal" autocomplete="off"><p class="field-error" data-err="lng"></p></div>
+            </div>
+            <p class="field-error" data-err="coords"></p>
+          </div>
+          <p class="form-error" id="kiosk-form-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="kiosk-save-btn">เพิ่มเข้าทะเบียน</button>
+            <button type="button" class="btn btn-ghost" id="kiosk-cancel" hidden>ยกเลิกการแก้ไข</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <h2 class="h2">รายการตู้น้ำ</h2>
+        <div class="field">
+          <label for="k-q">ค้นหาจากรหัสหรือสถานที่</label>
+          <input id="k-q" type="search" autocomplete="off" placeholder="เช่น CT-001 หรือ ตลาด">
+        </div>
+        <p class="muted" id="kiosk-count" role="status"></p>
+        <div id="kiosk-list" class="record-list"></div>
+      </div>
+    </section>
+
+    <!-- พื้นที่วัดขนาดรายงาน (ไม่แสดงบนจอ) -->
+    <div class="report-measure" id="report-measure" aria-hidden="true"></div>
+  </main>
+  </div>
+
+  <!-- ===================== กล่องโต้ตอบแอดมิน ===================== -->
+  <dialog id="admin-dialog" class="dialog" aria-labelledby="admin-dialog-title">
+    <form id="admin-form" method="dialog" novalidate>
+      <h2 class="h2" id="admin-dialog-title">เข้าสู่ระบบแอดมิน</h2>
+      <p class="muted small" id="admin-dialog-desc"></p>
+      <div class="field" id="admin-f-account">
+        <label for="admin-account">รหัสผ่านเข้าสู่ระบบของบัญชีนี้ (ยืนยันว่าเป็นเจ้าของบัญชี)</label>
+        <input id="admin-account" name="account_password" type="password" autocomplete="current-password">
+        <p class="field-error" data-err="account_password"></p>
+      </div>
+      <div class="field" id="admin-f-current">
+        <label for="admin-current">รหัสแอดมินเดิม</label>
+        <input id="admin-current" name="current" type="password" autocomplete="off">
+      </div>
+      <div class="field" id="admin-f-password">
+        <label for="admin-password" id="admin-password-label">รหัสแอดมิน</label>
+        <input id="admin-password" name="password" type="password" autocomplete="off" minlength="8">
+        <p class="field-error" data-err="password"></p>
+      </div>
+      <div class="field" id="admin-f-confirm">
+        <label for="admin-confirm">ยืนยันรหัสแอดมิน</label>
+        <input id="admin-confirm" name="confirm" type="password" autocomplete="off" minlength="8">
+        <p class="field-error" data-err="confirm"></p>
+      </div>
+      <p class="form-error" id="admin-error" role="alert" hidden></p>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="admin-submit" value="ok">ยืนยัน</button>
+        <button type="button" class="btn btn-ghost" id="admin-cancel">ยกเลิก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toasts no-print" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/vendor/pdf/html2canvas.min.js"></script>
+  <script src="/vendor/pdf/jspdf.umd.min.js"></script>
+  <script src="/js/survey-text.js"></script>
+  <script src="/js/widgets.js"></script>
+  <script src="/js/xlsx.js"></script>
+  <script src="/js/report.js"></script>
+  <script src="/js/survey.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "name": "choengthale-water",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "กองสาธารณสุขและสิ่งแวดล้อม อบต.เชิงทะเล · ระบบสำรวจและประเมินสุขาภิบาลตู้น้ำหยอดเหรียญ (Cloudflare Workers + D1 + R2)",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "user:add:local": "node scripts/create-user.mjs --local",
+    "user:add:remote": "node scripts/create-user.mjs --remote",
+    "vendor": "node scripts/vendor.mjs",
+    "test": "node --test --test-concurrency=1 tests/api.test.mjs tests/survey-api.test.mjs tests/e2e.test.mjs tests/survey-e2e.test.mjs",
+    "test:api": "node --test --test-concurrency=1 tests/api.test.mjs tests/survey-api.test.mjs",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e.test.mjs tests/survey-e2e.test.mjs",
+    "deploy": "wrangler deploy",
+    "r2:create": "wrangler r2 bucket create choengthale-water-photos",
+    "demo": "node scripts/build-demo.mjs"
+  },
+  "dependencies": {
+    "@fontsource/sarabun": "^5.3.0",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
+    "leaflet": "1.9.4"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.1"
+  }
+}

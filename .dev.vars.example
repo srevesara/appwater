@@ -1,0 +1,2 @@
+# คัดลอกเป็น .dev.vars สำหรับรันในเครื่อง
+REGISTRATION_CODE=local-dev-code

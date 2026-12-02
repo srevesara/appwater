@@ -1,0 +1,29 @@
+# อบต.เชิงทะเล · ระบบสำรวจและประเมินสุขาภิบาลตู้น้ำหยอดเหรียญ — Cloudflare Workers + D1 + R2
+name = "choengthale-water"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "choengthale-water"
+# แทนค่าด้วย database_id ที่ได้จากคำสั่ง: npx wrangler d1 create choengthale-water
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# รูปถ่ายเก็บใน R2 (bucket ส่วนตัว ไม่เปิดสาธารณะ) สร้างด้วย: npx wrangler r2 bucket create choengthale-water-photos
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "choengthale-water-photos"
+
+[observability]
+enabled = true
+
+# ค่าลับ (ตั้งด้วย npx wrangler secret put <NAME>, ไม่เก็บในไฟล์นี้):
+#   REGISTRATION_CODE  — ถ้ากำหนด จะเปิดให้เจ้าหน้าที่สมัครบัญชีเองด้วยรหัสนี้
