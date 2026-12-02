@@ -39,7 +39,7 @@ async function login(page, username, password, hash = '') {
   await page.getByLabel('ชื่อผู้ใช้', { exact: true }).fill(username);
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click();
-  await page.locator('#user-box').waitFor({ state: 'visible' });
+  await page.waitForFunction(() => !document.getElementById('tabs').hidden);
 }
 
 function item(page, n) {

@@ -80,7 +80,7 @@ async function login(page, username, password, hash = '') {
   await page.getByLabel('ชื่อผู้ใช้', { exact: true }).fill(username);
   await page.getByLabel('รหัสผ่าน', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
-  await page.locator('#user-box').waitFor({ state: 'visible' });
+  await page.waitForFunction(() => !document.getElementById('tabs').hidden);
 }
 
 const crit = (page, n) => page.locator(`#survey-form [data-crit="c${n}"]`);
@@ -332,7 +332,13 @@ describe('แบบสำรวจสุขาภิบาลตู้น้ำ'
     await dlg.getByLabel('ยืนยันรหัสแอดมิน').fill('Admin#2569');
     await dlg.getByRole('button', { name: 'บันทึกรหัสแอดมิน' }).click();
     await dlg.waitFor({ state: 'hidden' });
-    await page.locator('#admin-menu-btn').waitFor({ state: 'visible' });
+    await page.locator('#admin-exit-btn').waitFor({ state: 'visible' });
+    // ด้านล่างเมนูแสดงผู้ใช้งานและชื่อแอดมินที่กำลังใช้งาน
+    assert.equal(await page.locator('#user-name').innerText(), 'นางสาวใจดี มีสุข');
+    assert.equal(await page.locator('#user-username').innerText(), 'บัญชี: officer1');
+    assert.equal(await page.locator('#admin-state').innerText(), '🔑 แอดมิน: นางสาวใจดี มีสุข');
+    assert.match(await page.locator('#admin-until').innerText(), /^ใช้งานได้ถึง \d{2}:\d{2} น\.$/);
+    assert.equal(await page.locator('#header-admin-chip').isVisible(), true);
 
     // ฟอร์มโหลดข้อมูลเดิมครบ
     const f = page.locator('#survey-form');
@@ -382,16 +388,16 @@ describe('แบบสำรวจสุขาภิบาลตู้น้ำ'
     assert.equal(n, 1);
 
     // เปลี่ยนรหัสแอดมิน และออกจากโหมดแอดมิน
-    await page.locator('#admin-menu-btn').click();
-    await page.getByRole('menuitem', { name: 'เปลี่ยนรหัสแอดมิน' }).click();
+    await page.getByRole('button', { name: 'เปลี่ยนรหัสแอดมิน' }).click();
     await dlg.getByLabel('รหัสแอดมินเดิม').fill('Admin#2569');
     await dlg.getByLabel('รหัสแอดมินใหม่').fill('NewAdmin#2569');
     await dlg.getByLabel('ยืนยันรหัสแอดมิน').fill('NewAdmin#2569');
     await dlg.getByRole('button', { name: 'บันทึกรหัสแอดมิน' }).click();
     await page.locator('.toast-success', { hasText: 'เปลี่ยนรหัสแอดมินแล้ว' }).waitFor();
-    await page.locator('#admin-menu-btn').click();
-    await page.getByRole('menuitem', { name: 'ออกจากโหมดแอดมิน' }).click();
+    await page.getByRole('button', { name: 'ออกจากโหมดแอดมิน' }).click();
     await page.getByRole('button', { name: 'เข้าสู่ระบบแอดมิน' }).waitFor();
+    assert.equal(await page.locator('#admin-state').innerText(), 'ไม่ได้อยู่ในโหมดแอดมิน');
+    assert.equal(await page.locator('#header-admin-chip').isVisible(), false);
     // แก้ไขอีกครั้งต้องใส่รหัส (รหัสเดิมใช้ไม่ได้)
     await page.getByRole('button', { name: 'แก้ไข (ต้องใช้รหัสแอดมิน)' }).click();
     await dlg.getByLabel('รหัสแอดมิน', { exact: true }).fill('Admin#2569');

@@ -128,6 +128,7 @@
     $('#menu-toggle').hidden = false;
     $('#user-box').hidden = false;
     $('#user-name').textContent = state.user.display_name;
+    $('#user-username').textContent = `บัญชี: ${state.user.username}`;
     $('#home-name').textContent = state.user.display_name;
     $('#login-form').reset();
     setFormError('#login-error', '');
@@ -199,9 +200,17 @@
     const active = !!(u && u.admin_active && u.admin_until && u.admin_until > new Date().toISOString());
     if (u) u.admin_active = active;
     $('#admin-btn').hidden = active;
-    $('#admin-menu').hidden = !active;
+    $('#admin-exit-btn').hidden = !active;
+    $('#admin-change-btn').hidden = !active;
+    $('#header-admin-chip').hidden = !active;
     $('#admin-btn').textContent = u && !u.admin_configured ? 'ตั้งรหัสแอดมิน' : 'เข้าสู่ระบบแอดมิน';
     document.body.classList.toggle('admin-on', active);
+    $('#side-admin').classList.toggle('on', active);
+    // แสดงชื่อแอดมินที่กำลังใช้งาน (แอดมินคือเจ้าของบัญชีที่ยืนยันรหัสแอดมินแล้วบนเครื่องนี้)
+    $('#admin-state').textContent = !u ? '' : active
+      ? `🔑 แอดมิน: ${u.display_name}`
+      : u.admin_configured ? 'ไม่ได้อยู่ในโหมดแอดมิน' : 'ยังไม่ได้ตั้งรหัสแอดมิน';
+    $('#admin-until').textContent = '';
     clearTimeout(adminTimer);
     if (active) {
       const t = new Date(new Date(u.admin_until).getTime() + 7 * 3600 * 1000).toISOString().slice(11, 16);
@@ -287,20 +296,10 @@
     return openAdminDialog(state.user && state.user.admin_configured ? 'login' : 'setup', reason);
   }
 
-  $('#admin-btn').addEventListener('click', () => openAdminDialog(state.user.admin_configured ? 'login' : 'setup'));
-  const menuBtn = $('#admin-menu-btn');
-  const menuList = $('#admin-menu-list');
-  function toggleMenu(open) {
-    menuList.hidden = !open;
-    menuBtn.setAttribute('aria-expanded', String(open));
-    if (open) menuList.querySelector('button').focus();
-  }
-  menuBtn.addEventListener('click', () => toggleMenu(menuList.hidden));
-  menuList.addEventListener('keydown', (e) => { if (e.key === 'Escape') { toggleMenu(false); menuBtn.focus(); } });
-  document.addEventListener('click', (e) => { if (!menuList.hidden && !$('#admin-menu').contains(e.target)) toggleMenu(false); });
-  $('#admin-change-btn').addEventListener('click', () => { toggleMenu(false); openAdminDialog('change'); });
+  $('#admin-btn').addEventListener('click', () => { closeNav(false); openAdminDialog(state.user.admin_configured ? 'login' : 'setup'); });
+  $('#admin-change-btn').addEventListener('click', () => { closeNav(false); openAdminDialog('change'); });
   $('#admin-exit-btn').addEventListener('click', async () => {
-    toggleMenu(false);
+    closeNav(false);
     try { await api('/api/admin/logout', { method: 'POST', body: {} }); } catch { /* ไม่เป็นไร */ }
     markAdminInactive();
     toast('ออกจากโหมดแอดมินแล้ว', 'info');

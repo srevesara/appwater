@@ -23,19 +23,7 @@
           <span class="app-title">ระบบสำรวจและประเมินสุขาภิบาลตู้น้ำหยอดเหรียญ</span>
         </span>
       </a>
-      <div class="user-box" id="user-box" hidden>
-        <span class="user-name" id="user-name"></span>
-        <button type="button" class="btn btn-admin btn-sm" id="admin-btn">เข้าสู่ระบบแอดมิน</button>
-        <div class="admin-menu" id="admin-menu" hidden>
-          <button type="button" class="btn btn-admin-on btn-sm" id="admin-menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="admin-menu-list">โหมดแอดมิน ▾</button>
-          <div class="menu-list" id="admin-menu-list" role="menu" hidden>
-            <p class="menu-note" id="admin-until"></p>
-            <button type="button" role="menuitem" id="admin-change-btn">เปลี่ยนรหัสแอดมิน</button>
-            <button type="button" role="menuitem" id="admin-exit-btn">ออกจากโหมดแอดมิน</button>
-          </div>
-        </div>
-        <button type="button" class="btn btn-ghost-light btn-sm" id="logout-btn">ออกจากระบบ</button>
-      </div>
+      <span class="header-admin-chip" id="header-admin-chip" hidden>🔑 โหมดแอดมิน</span>
     </div>
   </header>
 
@@ -57,6 +45,29 @@
     <a href="#water" class="tab" data-tab="water"><span class="tab-icon" aria-hidden="true">🚰</span>ตรวจตู้น้ำ</a>
     <a href="#chlorine" class="tab" data-tab="chlorine"><span class="tab-icon" aria-hidden="true">🧪</span>ตรวจคลอรีน</a>
     <a href="#kiosks" class="tab" data-tab="kiosks"><span class="tab-icon" aria-hidden="true">🗺️</span>ทะเบียนตู้น้ำ</a>
+
+    <!-- ผู้ใช้งานและแอดมินที่กำลังใช้งาน (ด้านล่างของเมนู) -->
+    <section class="side-user" id="user-box" aria-label="ผู้ใช้งานและแอดมิน" hidden>
+      <div class="side-user-row">
+        <span class="side-avatar" aria-hidden="true">👤</span>
+        <div class="side-user-text">
+          <span class="side-user-label">ผู้ใช้งานที่เข้าสู่ระบบ</span>
+          <span class="side-user-name" id="user-name"></span>
+          <span class="side-user-username" id="user-username"></span>
+        </div>
+      </div>
+      <div class="side-admin" id="side-admin" role="status">
+        <span class="side-admin-label">สถานะแอดมิน</span>
+        <span class="side-admin-state" id="admin-state">ไม่ได้อยู่ในโหมดแอดมิน</span>
+        <span class="side-admin-until" id="admin-until"></span>
+      </div>
+      <div class="side-user-actions">
+        <button type="button" class="btn btn-admin btn-sm" id="admin-btn">เข้าสู่ระบบแอดมิน</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="admin-change-btn" aria-label="เปลี่ยนรหัสแอดมิน" title="เปลี่ยนรหัสแอดมิน" hidden>เปลี่ยนรหัส</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="admin-exit-btn" aria-label="ออกจากโหมดแอดมิน" title="ออกจากโหมดแอดมิน" hidden>ออกโหมดแอดมิน</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="logout-btn">ออกจากระบบ</button>
+      </div>
+    </section>
   </nav>
   <div class="nav-backdrop no-print" id="nav-backdrop" hidden></div>
 

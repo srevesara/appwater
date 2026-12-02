@@ -766,6 +766,30 @@ a { color: var(--blue); }
 .side-sub:hover { background: var(--sky); color: var(--navy); }
 .side-sub[aria-current="page"] { background: var(--blue); color: #fff; }
 .nav-backdrop { display: none; }
+
+/* ผู้ใช้งานและแอดมินที่กำลังใช้งาน — อยู่ด้านล่างของเมนูข้าง */
+.side-user {
+  margin-top: auto; padding: 10px; border: 1px solid var(--sky-2); border-radius: 12px; background: #f7faff;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.sidenav { padding-bottom: 12px; }
+.side-user-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.side-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--sky); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex: none; }
+.side-user-text { display: flex; flex-direction: column; min-width: 0; }
+.side-user-label, .side-admin-label { font-size: .78rem; color: var(--muted); }
+.side-user-name { font-weight: 700; color: var(--navy); overflow-wrap: anywhere; line-height: 1.3; }
+.side-user-username { font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+.side-admin { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px dashed var(--border); }
+.side-admin-state { font-weight: 600; color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+.side-admin-until { font-size: .82rem; color: #5b4300; }
+.side-admin-until:empty { display: none; }
+.side-admin.on { background: #fff4d6; border: 1.5px solid #f0c64f; }
+.side-admin.on .side-admin-state { color: #3d2c00; }
+.side-user-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.side-user-actions .btn { width: 100%; min-height: 40px; padding: 4px 6px; font-size: .88rem; line-height: 1.2; white-space: nowrap; }
+.side-user-actions #admin-btn, .side-user-actions #logout-btn { grid-column: 1 / -1; }
+.side-user-actions .btn-admin { background: var(--navy); color: #fff; }
+.header-admin-chip { flex: none; background: #ffcf4a; color: #3d2c00; font-weight: 700; font-size: .85rem; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
 @media (min-width: 960px) { #view-survey .subtabs { display: none; } }
 @media (max-width: 959px) {
   .menu-toggle:not([hidden]) { display: inline-flex; }
@@ -1163,19 +1187,7 @@ fieldset > legend.survey-sec { margin-bottom: 10px; }
           <span class="app-title">ระบบสำรวจและประเมินสุขาภิบาลตู้น้ำหยอดเหรียญ</span>
         </span>
       </a>
-      <div class="user-box" id="user-box" hidden>
-        <span class="user-name" id="user-name"></span>
-        <button type="button" class="btn btn-admin btn-sm" id="admin-btn">เข้าสู่ระบบแอดมิน</button>
-        <div class="admin-menu" id="admin-menu" hidden>
-          <button type="button" class="btn btn-admin-on btn-sm" id="admin-menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="admin-menu-list">โหมดแอดมิน ▾</button>
-          <div class="menu-list" id="admin-menu-list" role="menu" hidden>
-            <p class="menu-note" id="admin-until"></p>
-            <button type="button" role="menuitem" id="admin-change-btn">เปลี่ยนรหัสแอดมิน</button>
-            <button type="button" role="menuitem" id="admin-exit-btn">ออกจากโหมดแอดมิน</button>
-          </div>
-        </div>
-        <button type="button" class="btn btn-ghost-light btn-sm" id="logout-btn">ออกจากระบบ</button>
-      </div>
+      <span class="header-admin-chip" id="header-admin-chip" hidden>🔑 โหมดแอดมิน</span>
     </div>
   </header>
 
@@ -1197,6 +1209,29 @@ fieldset > legend.survey-sec { margin-bottom: 10px; }
     <a href="#water" class="tab" data-tab="water"><span class="tab-icon" aria-hidden="true">🚰</span>ตรวจตู้น้ำ</a>
     <a href="#chlorine" class="tab" data-tab="chlorine"><span class="tab-icon" aria-hidden="true">🧪</span>ตรวจคลอรีน</a>
     <a href="#kiosks" class="tab" data-tab="kiosks"><span class="tab-icon" aria-hidden="true">🗺️</span>ทะเบียนตู้น้ำ</a>
+
+    <!-- ผู้ใช้งานและแอดมินที่กำลังใช้งาน (ด้านล่างของเมนู) -->
+    <section class="side-user" id="user-box" aria-label="ผู้ใช้งานและแอดมิน" hidden>
+      <div class="side-user-row">
+        <span class="side-avatar" aria-hidden="true">👤</span>
+        <div class="side-user-text">
+          <span class="side-user-label">ผู้ใช้งานที่เข้าสู่ระบบ</span>
+          <span class="side-user-name" id="user-name"></span>
+          <span class="side-user-username" id="user-username"></span>
+        </div>
+      </div>
+      <div class="side-admin" id="side-admin" role="status">
+        <span class="side-admin-label">สถานะแอดมิน</span>
+        <span class="side-admin-state" id="admin-state">ไม่ได้อยู่ในโหมดแอดมิน</span>
+        <span class="side-admin-until" id="admin-until"></span>
+      </div>
+      <div class="side-user-actions">
+        <button type="button" class="btn btn-admin btn-sm" id="admin-btn">เข้าสู่ระบบแอดมิน</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="admin-change-btn" aria-label="เปลี่ยนรหัสแอดมิน" title="เปลี่ยนรหัสแอดมิน" hidden>เปลี่ยนรหัส</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="admin-exit-btn" aria-label="ออกจากโหมดแอดมิน" title="ออกจากโหมดแอดมิน" hidden>ออกโหมดแอดมิน</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="logout-btn">ออกจากระบบ</button>
+      </div>
+    </section>
   </nav>
   <div class="nav-backdrop no-print" id="nav-backdrop" hidden></div>
 
@@ -4363,6 +4398,7 @@ ${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     $('#menu-toggle').hidden = false;
     $('#user-box').hidden = false;
     $('#user-name').textContent = state.user.display_name;
+    $('#user-username').textContent = `บัญชี: ${state.user.username}`;
     $('#home-name').textContent = state.user.display_name;
     $('#login-form').reset();
     setFormError('#login-error', '');
@@ -4434,9 +4470,17 @@ ${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     const active = !!(u && u.admin_active && u.admin_until && u.admin_until > new Date().toISOString());
     if (u) u.admin_active = active;
     $('#admin-btn').hidden = active;
-    $('#admin-menu').hidden = !active;
+    $('#admin-exit-btn').hidden = !active;
+    $('#admin-change-btn').hidden = !active;
+    $('#header-admin-chip').hidden = !active;
     $('#admin-btn').textContent = u && !u.admin_configured ? 'ตั้งรหัสแอดมิน' : 'เข้าสู่ระบบแอดมิน';
     document.body.classList.toggle('admin-on', active);
+    $('#side-admin').classList.toggle('on', active);
+    // แสดงชื่อแอดมินที่กำลังใช้งาน (แอดมินคือเจ้าของบัญชีที่ยืนยันรหัสแอดมินแล้วบนเครื่องนี้)
+    $('#admin-state').textContent = !u ? '' : active
+      ? `🔑 แอดมิน: ${u.display_name}`
+      : u.admin_configured ? 'ไม่ได้อยู่ในโหมดแอดมิน' : 'ยังไม่ได้ตั้งรหัสแอดมิน';
+    $('#admin-until').textContent = '';
     clearTimeout(adminTimer);
     if (active) {
       const t = new Date(new Date(u.admin_until).getTime() + 7 * 3600 * 1000).toISOString().slice(11, 16);
@@ -4522,20 +4566,10 @@ ${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.open
     return openAdminDialog(state.user && state.user.admin_configured ? 'login' : 'setup', reason);
   }
 
-  $('#admin-btn').addEventListener('click', () => openAdminDialog(state.user.admin_configured ? 'login' : 'setup'));
-  const menuBtn = $('#admin-menu-btn');
-  const menuList = $('#admin-menu-list');
-  function toggleMenu(open) {
-    menuList.hidden = !open;
-    menuBtn.setAttribute('aria-expanded', String(open));
-    if (open) menuList.querySelector('button').focus();
-  }
-  menuBtn.addEventListener('click', () => toggleMenu(menuList.hidden));
-  menuList.addEventListener('keydown', (e) => { if (e.key === 'Escape') { toggleMenu(false); menuBtn.focus(); } });
-  document.addEventListener('click', (e) => { if (!menuList.hidden && !$('#admin-menu').contains(e.target)) toggleMenu(false); });
-  $('#admin-change-btn').addEventListener('click', () => { toggleMenu(false); openAdminDialog('change'); });
+  $('#admin-btn').addEventListener('click', () => { closeNav(false); openAdminDialog(state.user.admin_configured ? 'login' : 'setup'); });
+  $('#admin-change-btn').addEventListener('click', () => { closeNav(false); openAdminDialog('change'); });
   $('#admin-exit-btn').addEventListener('click', async () => {
-    toggleMenu(false);
+    closeNav(false);
     try { await api('/api/admin/logout', { method: 'POST', body: {} }); } catch { /* ไม่เป็นไร */ }
     markAdminInactive();
     toast('ออกจากโหมดแอดมินแล้ว', 'info');
