@@ -40,11 +40,21 @@ export async function listKiosks(env, user, url) {
          COUNT(*) OVER (PARTITION BY kiosk_code) AS n,
          ROW_NUMBER() OVER (PARTITION BY kiosk_code ORDER BY inspect_date DESC, created_at DESC, id DESC) AS rn
        FROM water_inspections WHERE user_id = ?1
+     ),
+     sv AS (
+       SELECT kiosk_code, id, seq_no, survey_date,
+         (c1='pass')+(c2='pass')+(c3='pass')+(c4='pass')+(c5='pass')+(c6='pass')+(c7='pass')+(c8='pass')+(c9='pass')+(c10='pass') AS pass_count,
+         COUNT(*) OVER (PARTITION BY kiosk_code) AS n,
+         ROW_NUMBER() OVER (PARTITION BY kiosk_code ORDER BY survey_date DESC, created_at DESC, id DESC) AS rn
+       FROM surveys WHERE user_id = ?1 AND kiosk_code <> ''
      )
      SELECT k.id, k.code, k.location, k.lat, k.lng, k.created_at, k.updated_at,
             COALESCE(l.n, 0) AS inspections, l.inspect_date AS last_inspect_date, l.status AS last_status,
-            CASE WHEN l.status = 'follow' AND l.follow_up_date IS NOT NULL AND l.follow_up_date < ?2 THEN 1 ELSE 0 END AS follow_overdue
+            CASE WHEN l.status = 'follow' AND l.follow_up_date IS NOT NULL AND l.follow_up_date < ?2 THEN 1 ELSE 0 END AS follow_overdue,
+            COALESCE(s.n, 0) AS surveys, s.id AS last_survey_id, s.seq_no AS last_survey_seq, s.survey_date AS last_survey_date,
+            s.pass_count AS last_survey_pass
        FROM kiosks k LEFT JOIN latest l ON l.kiosk_code = k.code AND l.rn = 1
+                     LEFT JOIN sv s ON s.kiosk_code = k.code AND s.rn = 1
       WHERE k.user_id = ?1${where}
       ORDER BY k.code`
   ).bind(...binds).all();
@@ -76,6 +86,7 @@ export async function updateKiosk(env, user, id, body) {
   // เปลี่ยนรหัสตู้ → ย้ายประวัติผลตรวจของรหัสเดิมให้ตามไปด้วย
   if (v.code !== cur.code) {
     stmts.push(env.DB.prepare('UPDATE water_inspections SET kiosk_code = ?3 WHERE user_id = ?1 AND kiosk_code = ?2').bind(user.id, cur.code, v.code));
+    stmts.push(env.DB.prepare('UPDATE surveys SET kiosk_code = ?3 WHERE user_id = ?1 AND kiosk_code = ?2').bind(user.id, cur.code, v.code));
   }
   await env.DB.batch(stmts);
   return { item: { id, ...v } };

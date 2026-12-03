@@ -2,7 +2,20 @@
 (function () {
   'use strict';
   const T = window.SURVEY_TEXT;
-  const { el, photoUrl, newClientId, SignaturePad, PhotoPicker } = window.CWT_WIDGETS;
+  const { el, photoUrl, newClientId, SignaturePad, PhotoPicker, MapPicker, latLngToUtm, utmToLatLng } = window.CWT_WIDGETS;
+  // ผู้ลงชื่อ 4 ช่องตามแบบฟอร์มกระดาษ: ผู้รับการประเมิน 1 + ผู้ประเมิน 3
+  const SIGNERS = [
+    ['assessee', 'assessee_name', 'assessee_signature', T.ASSESSEE],
+    ['assessor', 'assessor_name', 'assessor_signature', T.ASSESSOR],
+    ['assessor2', 'assessor2_name', 'assessor2_signature', `${T.ASSESSOR} คนที่ 2`],
+    ['assessor3', 'assessor3_name', 'assessor3_signature', `${T.ASSESSOR} คนที่ 3`],
+  ];
+  /** ข้อความพิกัด UTM โซน 47N แบบในแบบฟอร์มกระดาษ */
+  function utmText(lat, lng) {
+    if (lat === null || lat === undefined || lng === null || lng === undefined) return '';
+    const u = latLngToUtm(lat, lng);
+    return `X = ${Math.round(u.x)} Y = ${Math.round(u.y)}`;
+  }
   const R = window.CWT_REPORT;
   const CRIT_KEYS = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10'];
   const CRIT_TEXT = {};
@@ -23,7 +36,8 @@
     const { api, toast, state, todayTH, showFieldErrors, setFormError, ensureAdmin } = ctx;
     const form = document.getElementById('survey-form');
     let photoPicker = null;
-    let sigAssessee = null, sigAssessor = null;
+    const pads = {};
+    let surveyMap = null;
     const S = { clientId: newClientId(), editId: null, editVersion: null, saving: false, list: [], current: null };
 
     // ------------------------------------------------------------------
@@ -100,6 +114,30 @@
             field('s-moo', T.MOO, mooSel, { req: true }),
             field('s-soi', T.SOI, input('soi', { maxlength: 100 })))),
 
+        el('div', { class: 'card survey-card', id: 's-loc-card' },
+          el('h3', { class: 'survey-sec', text: 'ตู้น้ำและพิกัดที่ตั้ง' }),
+          el('p', { class: 'muted small', text: 'ไม่บังคับ — ตรงกับช่อง “ระบุพิกัด X / Y” ในแบบฟอร์มกระดาษ แตะบนแผนที่ ใช้ GPS หรือกรอกพิกัดเองได้' }),
+          field('s-kiosk', 'รหัสตู้ (ถ้ามีในทะเบียนตู้น้ำ)', input('kiosk_code', { maxlength: 40, list: 'kiosk-codes', autocapitalize: 'characters', placeholder: 'เช่น CT-001' })),
+          el('div', { class: 'map-box', id: 's-map-box' },
+            el('p', { class: 'muted small' }, el('span', { class: 'legend' },
+              el('span', { class: 'dot dot-blue' }), 'ตำแหน่งของฉัน ', el('span', { class: 'dot dot-orange' }), 'พิกัดที่กำลังเลือก ',
+              el('span', { class: 'dot dot-green' }), 'ตู้ในทะเบียน (กดเพื่อใช้ข้อมูลตู้)')),
+            el('div', { class: 'map-buttons' },
+              el('button', { type: 'button', class: 'btn btn-secondary btn-sm', 'data-gps': true }, 'แสดงตำแหน่งของฉัน (GPS)'),
+              el('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'data-pin-me': true, disabled: true }, 'ปักหมุดตู้ที่จุดของฉัน'),
+              el('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'data-fit': true }, 'ดูฉันและหมุดตู้'),
+              el('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'data-clear': true }, 'ล้างหมุดตู้')),
+            el('p', { class: 'gps-status', 'data-gps-status': true, role: 'status' }),
+            el('div', { class: 'map', id: 's-map', 'data-map': true, role: 'application', 'aria-label': 'แผนที่ปักหมุดตำแหน่งตู้น้ำที่สำรวจ' }),
+            el('div', { class: 'grid-2' },
+              field('s-utm-x', 'ระบุพิกัด X (UTM โซน 47N)', input('utm_x', { inputmode: 'decimal', placeholder: 'เช่น 422664' })),
+              field('s-utm-y', 'ระบุพิกัด Y (UTM โซน 47N)', input('utm_y', { inputmode: 'decimal', placeholder: 'เช่น 882448' }))),
+            el('div', { class: 'grid-2' },
+              field('s-lat', 'ละติจูด', input('lat', { inputmode: 'decimal', 'data-lat': true, placeholder: 'เช่น 7.9827' })),
+              field('s-lng', 'ลองจิจูด', input('lng', { inputmode: 'decimal', 'data-lng': true, placeholder: 'เช่น 98.2983' }))),
+            el('p', { class: 'muted small', text: 'กรอก X/Y แล้วระบบแปลงเป็นละติจูด/ลองจิจูดให้ (และกลับกัน) อ้างอิง WGS84 ตรงกับ GPS ของมือถือ' }),
+            el('p', { class: 'field-error', 'data-err': 'coords' }))),
+
         el('div', { class: 'card survey-card' },
           el('p', { class: 'instruction' }, el('strong', { text: T.INSTRUCTION_LABEL }), ' ' + T.INSTRUCTION),
           el('fieldset', { class: 'field' },
@@ -138,9 +176,8 @@
 
         el('div', { class: 'card survey-card' },
           el('h3', { class: 'survey-sec', text: 'ลงชื่อ' }),
-          el('div', { class: 'grid-2 sig-grid' },
-            sigBlock('assessee', T.ASSESSEE, 'assessee_name'),
-            sigBlock('assessor', T.ASSESSOR, 'assessor_name'))),
+          el('p', { class: 'muted small', text: 'ผู้ประเมินคนที่ 2 และ 3 ไม่บังคับ (ตามช่องลงชื่อในแบบฟอร์มกระดาษ)' }),
+          el('div', { class: 'grid-2 sig-grid' }, SIGNERS.map(([who, nameField, , role]) => sigBlock(who, role, nameField)))),
 
         el('p', { class: 'form-error', id: 'survey-form-error', role: 'alert', hidden: true }),
         el('div', { class: 'form-actions sticky-actions' },
@@ -154,16 +191,27 @@
         document.getElementById(`s-${who}-hint`).hidden = !empty;
         document.getElementById(`s-${who}-state`).textContent = empty ? 'ยังไม่ได้ลงลายเซ็น' : '✓ ลงลายเซ็นแล้ว';
       };
-      sigAssessee = SignaturePad(document.getElementById('s-assessee-pad'), { onChange: sigState('assessee', () => sigAssessee) });
-      sigAssessor = SignaturePad(document.getElementById('s-assessor-pad'), { onChange: sigState('assessor', () => sigAssessor) });
-      document.getElementById('s-assessee-clear').addEventListener('click', () => sigAssessee.clear());
-      document.getElementById('s-assessor-clear').addEventListener('click', () => sigAssessor.clear());
+      for (const [who] of SIGNERS) {
+        pads[who] = SignaturePad(document.getElementById(`s-${who}-pad`), { onChange: sigState(who, () => pads[who]) });
+        document.getElementById(`s-${who}-clear`).addEventListener('click', () => pads[who].clear());
+      }
+      surveyMap = MapPicker(document.getElementById('s-map-box'), { onChange: syncUtmFromLatLng });
+      form.kiosk_code.addEventListener('change', () => {
+        const code = form.kiosk_code.value.trim().toUpperCase();
+        const k = (ctx.getKiosks() || []).find((x) => x.code === code);
+        if (k) applyKiosk(k, false);
+      });
       document.getElementById('s-all-pass').addEventListener('click', () => { CRIT_KEYS.forEach((k) => { form.querySelector(`input[name="${k}"][value="pass"]`).checked = true; }); updateLive(); });
       document.getElementById('s-all-clear').addEventListener('click', () => { CRIT_KEYS.forEach((k) => form.querySelectorAll(`input[name="${k}"]`).forEach((r) => { r.checked = false; })); updateLive(); });
       document.getElementById('survey-reset').addEventListener('click', () => { if (confirm('ล้างข้อมูลในฟอร์มทั้งหมด?')) resetForm(); });
       document.getElementById('survey-cancel-edit').addEventListener('click', () => { const id = S.editId; resetForm(); location.hash = `#survey/view/${id}`; });
       form.addEventListener('change', updateLive);
-      form.addEventListener('input', (e) => { if (e.target.getAttribute('aria-invalid')) e.target.removeAttribute('aria-invalid'); if (e.target.name === 'survey_date') updateLive(); });
+      form.addEventListener('input', (e) => {
+        if (e.target.getAttribute('aria-invalid')) e.target.removeAttribute('aria-invalid');
+        if (e.target.name === 'survey_date') updateLive();
+        if (e.target.name === 'lat' || e.target.name === 'lng') syncUtmFromLatLng();
+        if (e.target.name === 'utm_x' || e.target.name === 'utm_y') syncLatLngFromUtm();
+      });
       form.addEventListener('submit', onSubmit);
     }
 
@@ -201,8 +249,8 @@
       form.survey_date.max = today;
       form.assessor_name.value = state.user ? state.user.display_name : '';
       photoPicker.reset();
-      sigAssessee.load(null);
-      sigAssessor.load(null);
+      for (const [who] of SIGNERS) pads[who].load(null);
+      if (surveyMap) surveyMap.reset();
       showFieldErrors(form, null);
       setFormError('#survey-form-error', '');
       document.getElementById('survey-edit-banner').hidden = true;
@@ -216,7 +264,8 @@
       S.editId = rec.id;
       S.editVersion = rec.version;
       for (const f of ['seq_no', 'survey_date', 'owner_name', 'phone', 'address', 'place_type_other', 'house_no', 'soi',
-        'water_source_other', 'treatment_method', 'c10_frequency', 'advice', 'assessee_name', 'assessor_name']) {
+        'water_source_other', 'treatment_method', 'c10_frequency', 'advice', 'assessee_name', 'assessor_name',
+        'assessor2_name', 'assessor3_name', 'kiosk_code']) {
         form.elements[f].value = rec[f] || '';
       }
       form.moo.value = String(rec.moo);
@@ -227,8 +276,11 @@
       check('treatment', [rec.treatment]);
       CRIT_KEYS.forEach((k) => check(k, [rec.criteria[k]]));
       photoPicker.setExisting(rec.photo_ids);
-      sigAssessee.load(rec.assessee_signature);
-      sigAssessor.load(rec.assessor_signature);
+      for (const [who, , sigField] of SIGNERS) pads[who].load(rec[sigField]);
+      form.lat.value = rec.lat ?? '';
+      form.lng.value = rec.lng ?? '';
+      syncUtmFromLatLng();
+      if (surveyMap) { surveyMap.ensure(); surveyMap.sync(true); }
       const banner = document.getElementById('survey-edit-banner');
       banner.textContent = `โหมดแอดมิน: กำลังแก้ไขแบบประเมินลำดับที่ ${rec.seq_no} (ฉบับแก้ไขครั้งที่ ${rec.version}) — การบันทึกจะทับรายการเดิม`;
       banner.hidden = false;
@@ -249,6 +301,8 @@
         criteria: Object.fromEntries(CRIT_KEYS.map((k) => [k, checkedValues(k)[0] || null])),
         c10_frequency: v('c10_frequency'), advice: form.advice.value.trim(),
         assessee_name: v('assessee_name'), assessor_name: v('assessor_name'),
+        assessor2_name: v('assessor2_name'), assessor3_name: v('assessor3_name'),
+        kiosk_code: v('kiosk_code'), lat: v('lat'), lng: v('lng'),
       };
       if (body.place_type !== 'other') body.place_type_other = '';
       if (!body.water_sources.includes('other')) body.water_source_other = '';
@@ -274,7 +328,44 @@
       const missing = CRIT_KEYS.filter((k) => !b.criteria[k]).map((k) => k.slice(1));
       if (missing.length) e.criteria = `กรุณาประเมินให้ครบ 10 ข้อ (ยังไม่ได้ตอบข้อ ${missing.join(', ')})`;
       if (!b.c10_frequency) e.c10_frequency = 'กรุณาระบุความถี่ในการเปลี่ยนไส้กรอง (ข้อ 10)';
+      if ((b.lat === '') !== (b.lng === '')) e.coords = 'กรุณาระบุพิกัดให้ครบ (X และ Y หรือ ละติจูดและลองจิจูด) หรือเว้นว่างทั้งคู่';
+      else if (b.lat !== '' && (!Number.isFinite(+b.lat) || Math.abs(+b.lat) > 90 || !Number.isFinite(+b.lng) || Math.abs(+b.lng) > 180)) e.coords = 'พิกัดไม่ถูกต้อง';
       return e;
+    }
+
+    // ---------- พิกัด: UTM (X/Y) ⇄ ละติจูด/ลองจิจูด ----------
+    function syncUtmFromLatLng() {
+      const lat = form.lat.value.trim(), lng = form.lng.value.trim();
+      if (lat === '' || lng === '' || !Number.isFinite(+lat) || !Number.isFinite(+lng)) {
+        if (lat === '' && lng === '') { form.utm_x.value = ''; form.utm_y.value = ''; }
+        return;
+      }
+      const u = latLngToUtm(+lat, +lng);
+      form.utm_x.value = String(Math.round(u.x));
+      form.utm_y.value = String(Math.round(u.y));
+    }
+    function syncLatLngFromUtm() {
+      const x = form.utm_x.value.trim(), y = form.utm_y.value.trim();
+      if (x === '' || y === '' || !Number.isFinite(+x) || !Number.isFinite(+y) || +x < 100000 || +x > 900000 || +y < 0 || +y > 10000000) return;
+      const p = utmToLatLng(+x, +y);
+      form.lat.value = (Math.round(p.lat * 1e6) / 1e6).toString();
+      form.lng.value = (Math.round(p.lng * 1e6) / 1e6).toString();
+      if (surveyMap) { surveyMap.ensure(); surveyMap.sync(true); }
+    }
+    /** ใช้ข้อมูลตู้จากทะเบียน: รหัสตู้ + พิกัด (+ ที่อยู่ถ้ายังว่าง) */
+    function applyKiosk(k, overwrite) {
+      form.kiosk_code.value = k.code;
+      if (overwrite || !form.address.value.trim()) form.address.value = k.location || form.address.value;
+      if ((overwrite || !form.lat.value) && k.lat !== null && k.lat !== undefined) {
+        form.lat.value = k.lat; form.lng.value = k.lng;
+        syncUtmFromLatLng();
+        if (surveyMap) { surveyMap.ensure(); surveyMap.sync(true); }
+      }
+    }
+    function refreshMapKiosks() {
+      if (!surveyMap) return;
+      const list = (ctx.getKiosks() || []).map((k) => ({ ...k, note: k.surveys ? `แบบสำรวจล่าสุด ${R.thaiDate(k.last_survey_date)}` : 'ยังไม่มีแบบสำรวจ' }));
+      surveyMap.setSaved(list, (k) => { applyKiosk(k, true); toast(`ใช้ข้อมูลตู้ ${k.code}`, 'info', 2000); });
     }
 
     async function onSubmit(ev) {
@@ -302,8 +393,9 @@
         if (photoPicker.pending) btn.textContent = 'กำลังอัปโหลดรูป…';
         body.photo_ids = await photoPicker.upload();
         btn.textContent = 'กำลังบันทึก…';
-        body.assessee_signature = sigAssessee.toDataURL();
-        body.assessor_signature = sigAssessor.toDataURL();
+        for (const [who, , sigField] of SIGNERS) body[sigField] = pads[who].toDataURL();
+        body.lat = body.lat === '' ? null : Number(body.lat);
+        body.lng = body.lng === '' ? null : Number(body.lng);
         let data;
         if (S.editId) {
           body.version = S.editVersion;
@@ -448,6 +540,8 @@
       row(T.HOUSE_NO, r.house_no);
       row(T.MOO, `${r.moo} ${R.mooName(r.moo)}`);
       row(T.SOI, r.soi);
+      row('รหัสตู้', r.kiosk_code);
+      row('ระบุพิกัด', r.lat !== null && r.lat !== undefined ? `${utmText(r.lat, r.lng)} (UTM 47N) · ${r.lat}, ${r.lng}` : '');
       row(T.SOURCES, r.water_sources.map((k) => labelOf(T.SOURCE_OPTIONS, k) + (k === 'other' ? ` ${r.water_source_other}` : '')).join(', '));
       row(T.PHYSICAL, r.physical.map((k) => labelOf(T.PHYSICAL_OPTIONS, k)).join(', '));
       row(T.TREATMENT, labelOf(T.TREATMENT_OPTIONS, r.treatment) + (r.treatment === 'yes' ? ` ${r.treatment_method}` : ''));
@@ -464,7 +558,9 @@
         el('figcaption', { text: `${T.SIGN} ${role}: ${name || '-'}` }));
       return el('div', null, dl, el('h4', { class: 'h4', text: T.CRITERIA_HEADING }), crit, sum, advice,
         el('h4', { class: 'h4', text: 'รูปถ่าย' }), photos,
-        el('h4', { class: 'h4', text: 'ลายเซ็น' }), el('div', { class: 'sig-views' }, sig(r.assessee_signature, r.assessee_name, T.ASSESSEE), sig(r.assessor_signature, r.assessor_name, T.ASSESSOR)),
+        el('h4', { class: 'h4', text: 'ลายเซ็น' }), el('div', { class: 'sig-views' }, SIGNERS
+          .filter(([who, nameField, sigField]) => who === 'assessee' || who === 'assessor' || r[nameField] || r[sigField])
+          .map(([, nameField, sigField, role]) => sig(r[sigField], r[nameField], role))),
         el('p', { class: 'muted small', text: `บันทึกเมื่อ ${R.thaiDateTime(r.created_at)}${r.version > 1 ? ` · แก้ไขล่าสุด ${R.thaiDateTime(r.updated_at)} (ฉบับที่ ${r.version})` : ''}` }),
         el('div', { class: 'rec-actions' },
           el('a', { class: 'btn btn-primary btn-sm', href: `#survey/view/${r.id}` }, 'ดูผลประเมิน'),
@@ -537,25 +633,31 @@
       const cols = [
         { header: T.SEQ, width: 10 }, { header: T.DATE_LABEL, width: 16 }, { header: T.OWNER, width: 24 }, { header: T.PHONE, width: 15 },
         { header: T.ADDRESS, width: 26 }, { header: T.PLACE, width: 16 }, { header: T.HOUSE_NO, width: 12 }, { header: T.MOO, width: 22 },
-        { header: T.SOI, width: 14 }, { header: T.SOURCES, width: 24 }, { header: T.PHYSICAL, width: 22 }, { header: T.TREATMENT, width: 26 },
+        { header: T.SOI, width: 14 }, { header: 'รหัสตู้', width: 12 }, { header: 'ระบุพิกัด X (UTM 47N)', width: 13, type: 'int' },
+        { header: 'ระบุพิกัด Y (UTM 47N)', width: 13, type: 'int' }, { header: 'ละติจูด', width: 12, type: 'dec' }, { header: 'ลองจิจูด', width: 12, type: 'dec' },
+        { header: T.SOURCES, width: 24 }, { header: T.PHYSICAL, width: 22 }, { header: T.TREATMENT, width: 26 },
         ...CRIT_KEYS.map((k) => ({ header: `ข้อ ${k.slice(1)}. ${critLabel(k)}`, width: 22 })),
         { header: 'ความถี่ในการเปลี่ยนไส้กรอง (ข้อ 10)', width: 18 },
         { header: 'จำนวนข้อที่ผ่าน', width: 10, type: 'int' }, { header: 'จำนวนข้อที่ไม่ผ่าน', width: 10, type: 'int' },
         { header: 'ร้อยละที่ผ่าน', width: 10, type: 'dec' }, { header: 'ร้อยละที่ไม่ผ่าน', width: 10, type: 'dec' },
         { header: T.ADVICE, width: 36 }, { header: T.ASSESSEE, width: 20 }, { header: T.ASSESSOR, width: 20 },
+        { header: `${T.ASSESSOR} คนที่ 2`, width: 20 }, { header: `${T.ASSESSOR} คนที่ 3`, width: 20 },
         { header: 'จำนวนรูปถ่าย', width: 9, type: 'int' }, { header: 'ลายเซ็น', width: 18 }, { header: 'บันทึกเมื่อ', width: 20 }, { header: 'แก้ไขล่าสุด', width: 20 },
       ];
       const rows = items.map((r) => [
         r.seq_no, R.thaiDateLong(r.survey_date), r.owner_name, r.phone, r.address,
         labelOf(T.PLACE_OPTIONS, r.place_type) + (r.place_type === 'other' ? ` ${r.place_type_other}` : ''),
-        r.house_no, `${r.moo} ${R.mooName(r.moo)}`, r.soi,
+        r.house_no, `${r.moo} ${R.mooName(r.moo)}`, r.soi, r.kiosk_code,
+        ...(r.lat !== null && r.lat !== undefined
+          ? (() => { const u = latLngToUtm(r.lat, r.lng); return [Math.round(u.x), Math.round(u.y), r.lat, r.lng]; })()
+          : ['', '', '', '']),
         r.water_sources.map((k) => labelOf(T.SOURCE_OPTIONS, k) + (k === 'other' ? ` ${r.water_source_other}` : '')).join(', '),
         r.physical.map((k) => labelOf(T.PHYSICAL_OPTIONS, k)).join(', '),
         labelOf(T.TREATMENT_OPTIONS, r.treatment) + (r.treatment === 'yes' ? ` ${r.treatment_method}` : ''),
         ...CRIT_KEYS.map((k) => (r.criteria[k] === 'pass' ? T.PASS : T.FAIL)),
         r.c10_frequency, r.pass_count, r.fail_count, r.pass_count * 10, r.fail_count * 10,
-        r.advice, r.assessee_name, r.assessor_name, r.photo_ids.length,
-        [r.has_assessee_signature ? `มี (${T.ASSESSEE})` : '', r.has_assessor_signature ? `มี (${T.ASSESSOR})` : ''].filter(Boolean).join(', ') || 'ไม่มี',
+        r.advice, r.assessee_name, r.assessor_name, r.assessor2_name, r.assessor3_name, r.photo_ids.length,
+        SIGNERS.filter(([, , sigField]) => r[`has_${sigField}`]).map(([, , , role]) => `มี (${role})`).join(', ') || 'ไม่มี',
         R.thaiDateTime(r.created_at), R.thaiDateTime(r.updated_at),
       ]);
       const blob = window.XLSX_LITE.workbook([
@@ -652,16 +754,33 @@
         });
         const views = { new: 'survey-form-view', edit: 'survey-form-view', history: 'survey-history-view', summary: 'survey-summary-view', view: 'survey-report-view' };
         document.querySelectorAll('#view-survey .sub-view').forEach((v) => { v.hidden = v.id !== views[sub]; });
+        const formShown = () => {
+          for (const [who] of SIGNERS) pads[who].resize();
+          surveyMap.ensure(); surveyMap.invalidate(); refreshMapKiosks(); surveyMap.sync(false);
+        };
         if (sub === 'new') {
           if (S.editId) resetForm();
-          sigAssessee.resize(); sigAssessor.resize();
+          formShown();
         }
-        if (sub === 'edit') { await openEdit(id); sigAssessee.resize(); sigAssessor.resize(); }
+        if (sub === 'edit') { await openEdit(id); formShown(); }
         if (sub === 'history') loadHistory();
         if (sub === 'summary') loadSummary();
         if (sub === 'view') openReport(id);
       },
       loadSummary,
+      /** เปิดแบบสำรวจของตู้นี้ (จากหน้าตรวจตู้น้ำ/ทะเบียนตู้) โดยกรอกรหัสตู้ ที่อยู่ และพิกัดให้ */
+      startForKiosk(k) {
+        if (S.editId) resetForm();
+        document.getElementById('survey-saved').hidden = true;
+        form.hidden = false;
+        applyKiosk(k, true);
+        location.hash = '#survey/new';
+        setTimeout(() => {
+          surveyMap.ensure(); surveyMap.invalidate(); surveyMap.sync(true);
+          form.seq_no.focus({ preventScroll: true });
+          toast(`เปิดแบบสำรวจสำหรับตู้ ${k.code} แล้ว`, 'info', 2500);
+        }, 80);
+      },
       reset() { resetForm(); S.list = []; document.getElementById('survey-list').replaceChildren(); },
     };
   };

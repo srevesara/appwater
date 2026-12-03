@@ -245,6 +245,39 @@ describe('ค้นหา กรอง และสรุปรายหมู�
   });
 });
 
+describe('แบบสำรวจ: รหัสตู้ พิกัด และผู้ประเมิน 3 คน (ตามแบบฟอร์มกระดาษ)', () => {
+  test('บันทึก/ตรวจสอบพิกัด ผู้ประเมินคนที่ 2–3 และผูกกับทะเบียนตู้', async () => {
+    const E = await registerUser(srv.base, 'sv_e', 'ทดสอบ กระดาษ', 'login-pass-E');
+    assert.equal((await E.post('/api/surveys', survey({ lat: 7.98 }))).status, 400, 'พิกัดต้องมีครบสองค่า');
+    assert.equal((await E.post('/api/surveys', survey({ lat: 95, lng: 98 }))).status, 400);
+    assert.equal((await E.post('/api/surveys', survey({ assessor3_signature: 'data:text/plain;base64,AAAA' }))).status, 400);
+    const r = await E.post('/api/surveys', survey({
+      kiosk_code: 'ct-501', lat: 7.982672, lng: 98.298263, assessor2_name: 'ผู้ประเมิน สอง', assessor2_signature: SIG,
+      assessor3_name: 'ผู้ประเมิน สาม', assessor3_signature: SIG, criteria: { ...ALL_PASS, c1: 'fail' },
+    }));
+    assert.equal(r.status, 201);
+    const it = r.data.item;
+    assert.equal(it.kiosk_code, 'CT-501');
+    assert.equal(it.lat, 7.982672);
+    assert.equal(it.assessor2_name, 'ผู้ประเมิน สอง');
+    assert.equal(it.assessor3_signature, SIG);
+    const list = (await E.get('/api/surveys?q=ct-501')).data.items;
+    assert.equal(list.length, 1, 'ค้นหาด้วยรหัสตู้ได้');
+    assert.equal(list[0].has_assessor3_signature, true);
+    assert.equal(list[0].assessor3_signature, undefined);
+    // ตู้ที่ระบุในแบบสำรวจเข้าทะเบียนอัตโนมัติ พร้อมผลแบบสำรวจล่าสุด
+    const k = (await E.get('/api/kiosks')).data.items.find((x) => x.code === 'CT-501');
+    assert.ok(k, 'ตู้เข้าทะเบียน');
+    assert.equal(k.surveys, 1);
+    assert.equal(k.last_survey_pass, 9);
+    assert.equal(k.last_survey_id, it.id);
+    assert.equal(k.lat, 7.982672);
+    // เปลี่ยนรหัสตู้ในทะเบียน → แบบสำรวจตามไปด้วย
+    await E.put(`/api/kiosks/${k.id}`, { code: 'CT-555', location: k.location, lat: k.lat, lng: k.lng });
+    assert.equal((await E.get(`/api/surveys/${it.id}`)).data.item.kiosk_code, 'CT-555');
+  });
+});
+
 describe('ทะเบียนตู้น้ำ', () => {
   test('เพิ่ม/แก้ไข/ค้นหา ตู้ที่ตรวจแล้วเข้าทะเบียนอัตโนมัติ และเปลี่ยนรหัสพาประวัติไปด้วย', async () => {
     const D = await registerUser(srv.base, 'sv_d', 'ทดสอบ ทะเบียน', 'login-pass-D');
@@ -284,7 +317,8 @@ INSERT INTO chlorine_tests (user_id, client_id, sample_point, test_date, free_ch
     run(['--file', seed]);
     run(['--file', 'migrations/0002_survey_admin_photos_kiosks.sql']);
     run(['--file', 'migrations/0003_photo_blobs.sql']);
-    const out = JSON.parse(run(['--json', '--command', "SELECT (SELECT COUNT(*) FROM water_inspections) AS w, (SELECT COUNT(*) FROM chlorine_tests) AS c, (SELECT value_text FROM chlorine_tests) AS v, (SELECT photo_ids FROM water_inspections LIMIT 1) AS p, (SELECT json_group_array(json_object('code', code, 'location', location, 'lat', lat)) FROM kiosks) AS k, (SELECT COUNT(*) FROM surveys) AS s, (SELECT COUNT(*) FROM photo_blobs) AS b"]));
+    run(['--file', 'migrations/0004_survey_kiosk_coords_assessors.sql']);
+    const out = JSON.parse(run(['--json', '--command', "SELECT (SELECT COUNT(*) FROM water_inspections) AS w, (SELECT COUNT(*) FROM chlorine_tests) AS c, (SELECT value_text FROM chlorine_tests) AS v, (SELECT photo_ids FROM water_inspections LIMIT 1) AS p, (SELECT json_group_array(json_object('code', code, 'location', location, 'lat', lat)) FROM kiosks) AS k, (SELECT COUNT(*) FROM surveys) AS s, (SELECT COUNT(*) FROM photo_blobs) AS b, (SELECT COUNT(*) FROM pragma_table_info('surveys') WHERE name IN ('kiosk_code','lat','lng','assessor2_name','assessor3_signature')) AS nc"]));
     const row = out[0].results[0];
     assert.equal(row.w, 2);
     assert.equal(row.c, 1);
@@ -292,6 +326,7 @@ INSERT INTO chlorine_tests (user_id, client_id, sample_point, test_date, free_ch
     assert.equal(row.p, '[]');
     assert.equal(row.s, 0);
     assert.equal(row.b, 0);
+    assert.equal(row.nc, 5);
     assert.deepEqual(JSON.parse(row.k), [{ code: 'OLD-1', location: 'สถานที่ล่าสุด', lat: 7.99 }]);
   });
 });

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const T = window.SURVEY_TEXT;
-  const { el, photoUrl } = window.CWT_WIDGETS;
+  const { el, photoUrl, latLngToUtm } = window.CWT_WIDGETS;
   const TH_MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
@@ -85,6 +85,12 @@
     add(el('div', { class: 'r-line r-opts' }, el('span', { class: 'r-lbl', text: T.PLACE }),
       T.PLACE_OPTIONS.map(([k, label]) => opt(rec.place_type === k, label, k === 'other' ? (rec.place_type === 'other' ? rec.place_type_other : '') : undefined))));
     add(el('div', { class: 'r-line' }, `${T.HOUSE_NO} `, fillLine(rec.house_no), `  ${T.MOO} `, fillLine(`${rec.moo} ${mooName(rec.moo)}`), `  ${T.SOI} `, fillLine(rec.soi)));
+    // ตามแบบฟอร์มกระดาษ: "ระบุพิกัด X = … Y = …" (UTM โซน 47N) + รหัสตู้ในทะเบียน
+    const hasXY = rec.lat !== null && rec.lat !== undefined;
+    const u = hasXY ? latLngToUtm(rec.lat, rec.lng) : null;
+    add(el('div', { class: 'r-line' }, 'รหัสตู้ ', fillLine(rec.kiosk_code || ''), '  ระบุพิกัด X = ', fillLine(u ? String(Math.round(u.x)) : ''),
+      ' Y = ', fillLine(u ? String(Math.round(u.y)) : ''),
+      hasXY ? el('span', { class: 'r-coord-note', text: ` (UTM 47N · ${Number(rec.lat).toFixed(5)}, ${Number(rec.lng).toFixed(5)})` }) : null));
     add(el('p', { class: 'r-instr' }, el('strong', { text: T.INSTRUCTION_LABEL }), ' ' + T.INSTRUCTION));
 
     add(el('h3', { class: 'r-h3', text: T.SOURCES }), { keepWithNext: true });
@@ -142,7 +148,10 @@
         el('span', { class: 'r-sig-box' }, data ? el('img', { src: data, alt: `ลายเซ็น${role}` }) : ''),
         el('span', { text: role })),
       el('div', { class: 'r-sig-name', text: `( ${name || ' '.repeat(30)} )` }));
-    add(el('div', { class: 'r-sigs' }, sig(rec.assessee_signature, rec.assessee_name, T.ASSESSEE), sig(rec.assessor_signature, rec.assessor_name, T.ASSESSOR)));
+    // ช่องลงชื่อ 4 ช่องตามแบบฟอร์มกระดาษ: ผู้รับการประเมิน + ผู้ประเมิน 3 คน
+    add(el('div', { class: 'r-sigs' },
+      sig(rec.assessee_signature, rec.assessee_name, T.ASSESSEE), sig(rec.assessor_signature, rec.assessor_name, T.ASSESSOR),
+      sig(rec.assessor2_signature, rec.assessor2_name, T.ASSESSOR), sig(rec.assessor3_signature, rec.assessor3_name, T.ASSESSOR)));
     return B;
   }
 

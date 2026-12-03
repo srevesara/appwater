@@ -2,7 +2,7 @@
    ใช้เฉพาะไฟล์ทดลองใช้ (demo) เท่านั้น เวอร์ชันจริงใช้ Cloudflare Workers + D1 + R2 */
 (function () {
   'use strict';
-  const KEY = 'cwt-demo-db-v1';
+  const KEY = 'cwt-demo-db-v2';
   const CRIT = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10'];
   const ITEMS = ['item1', 'item2', 'item3', 'item4', 'item5', 'item6'];
   const nowIso = () => new Date().toISOString();
@@ -48,10 +48,14 @@
     samples.forEach(([seq, owner, moo, house, soi, fails, advice], i) => {
       const criteria = { ...all };
       fails.forEach((c) => { criteria[c] = 'fail'; });
-      insertSurvey({ ...base, client_id: `seed-survey-${i}`, seq_no: seq, survey_date: addDays(t, -i * 3), owner_name: owner, moo, house_no: house, soi, criteria, advice, assessee_name: owner });
+      insertSurvey({ ...base, ...(i === 0 ? { kiosk_code: 'CT-001', lat: 7.982672, lng: 98.298263 } : {}), client_id: `seed-survey-${i}`, seq_no: seq, survey_date: addDays(t, -i * 3), owner_name: owner, moo, house_no: house, soi, criteria, advice, assessee_name: owner });
     });
     [['CT-001', 'หน้าตลาดบ้านเชิงทะเล', 7.9955, 98.2985], ['CT-002', 'หน้าวัดเชิงทะเล', 7.9895, 98.3045], ['CT-003', 'ซอยบางเทา', 8.0012, 98.2961], ['CT-004', 'หาดสุรินทร์', 7.9781, 98.2812]]
-      .forEach(([code, location, lat, lng]) => d.kiosks.push({ id: nextId('kiosks'), code, location, lat, lng, created_at: nowIso(), updated_at: nowIso() }));
+      .forEach(([code, location, lat, lng]) => {
+        const ex = d.kiosks.find((k) => k.code === code); // ตู้ที่แบบสำรวจตัวอย่างเพิ่มให้แล้ว → ปรับข้อมูลให้ตรง
+        if (ex) Object.assign(ex, { location, lat, lng });
+        else d.kiosks.push({ id: nextId('kiosks'), code, location, lat, lng, created_at: nowIso(), updated_at: nowIso() });
+      });
     const W = (code, loc, date, items, extra = {}) => insertWater({ client_id: `seed-w-${code}-${date}`, kiosk_code: code, location: loc, inspect_date: date, inspector: 'ผู้ทดลองใช้ระบบ', items, notes: '', lat: null, lng: null, follow_up_date: null, follow_up_done: false, photo_ids: [], ...extra });
     const P = Object.fromEntries(ITEMS.map((k) => [k, 'pass']));
     W('CT-001', 'หน้าตลาดบ้านเชิงทะเล', addDays(t, -10), { ...P, item2: 'fix' }, { follow_up_date: addDays(t, -3), notes: 'หัวจ่ายมีคราบ' });
@@ -83,15 +87,19 @@
     const out = clone(r);
     out.pass_count = CRIT.filter((c) => r.criteria[c] === 'pass').length;
     out.fail_count = 10 - out.pass_count;
-    out.has_assessee_signature = !!r.assessee_signature;
-    out.has_assessor_signature = !!r.assessor_signature;
-    if (!full) { delete out.assessee_signature; delete out.assessor_signature; }
+    const SIG = ['assessee_signature', 'assessor_signature', 'assessor2_signature', 'assessor3_signature'];
+    for (const f of SIG) out[`has_${f}`] = !!r[f];
+    if (!full) for (const f of SIG) delete out[f];
     return out;
   }
   function validateSurvey(b) {
     const e = {};
     const o = {};
-    for (const f of ['seq_no', 'owner_name', 'phone', 'address', 'house_no', 'soi', 'advice', 'assessee_name', 'assessor_name', 'c10_frequency', 'place_type_other', 'water_source_other', 'treatment_method']) o[f] = str(b[f]);
+    for (const f of ['seq_no', 'owner_name', 'phone', 'address', 'house_no', 'soi', 'advice', 'assessee_name', 'assessor_name', 'assessor2_name', 'assessor3_name', 'kiosk_code', 'c10_frequency', 'place_type_other', 'water_source_other', 'treatment_method']) o[f] = str(b[f]);
+    o.kiosk_code = o.kiosk_code.toUpperCase();
+    o.lat = b.lat === null || b.lat === '' || b.lat === undefined ? null : Number(b.lat);
+    o.lng = b.lng === null || b.lng === '' || b.lng === undefined ? null : Number(b.lng);
+    if ((o.lat === null) !== (o.lng === null)) e.coords = 'กรุณาระบุพิกัดให้ครบทั้งสองค่า หรือเว้นว่างทั้งคู่';
     if (!o.seq_no) e.seq_no = 'กรุณากรอกลำดับที่';
     if (!o.owner_name) e.owner_name = 'กรุณากรอกชื่อเจ้าของ/ผู้ครอบครอง';
     if (o.phone && !/^[0-9+\-\s()#,]+$/.test(o.phone)) e.phone = 'เบอร์โทรศัพท์ใช้ได้เฉพาะตัวเลข และ + - ( ) ,';
@@ -121,8 +129,7 @@
     for (const c of CRIT) { const v = b.criteria && b.criteria[c]; if (!['pass', 'fail'].includes(v)) miss.push(c.slice(1)); o.criteria[c] = v; }
     if (miss.length) e.criteria = `กรุณาประเมินให้ครบ 10 ข้อ (ยังไม่ได้ตอบข้อ ${miss.join(', ')})`;
     if (!o.c10_frequency) e.c10_frequency = 'กรุณากรอกความถี่ในการเปลี่ยนไส้กรอง (ข้อ 10)';
-    o.assessee_signature = b.assessee_signature || null;
-    o.assessor_signature = b.assessor_signature || null;
+    for (const f of ['assessee_signature', 'assessor_signature', 'assessor2_signature', 'assessor3_signature']) o[f] = b[f] || null;
     o.photo_ids = checkPhotos(b.photo_ids, e);
     if (Object.keys(e).length) throw new E(400, 'กรุณาตรวจสอบข้อมูลในแบบสำรวจ', e);
     return o;
@@ -131,6 +138,9 @@
     const v = validateSurvey(b);
     const r = { id: nextId('surveys'), client_id: b.client_id, ...v, version: 1, created_at: nowIso(), updated_at: nowIso() };
     db.surveys.push(r);
+    if (v.kiosk_code && db.kiosks && !db.kiosks.some((k) => k.code === v.kiosk_code)) {
+      db.kiosks.push({ id: nextId('kiosks'), code: v.kiosk_code, location: v.address || v.owner_name, lat: v.lat, lng: v.lng, created_at: nowIso(), updated_at: nowIso() });
+    }
     return r;
   }
   const sortSurveys = (a, b) => (b.survey_date.localeCompare(a.survey_date) || b.created_at.localeCompare(a.created_at) || b.id - a.id);
@@ -363,7 +373,10 @@
           const hist = db.water.filter((w) => w.kiosk_code === k.code);
           const last = hist.find((w) => latest.has(w.id));
           const s = last ? shapeWater(last, latest) : null;
-          return { ...clone(k), inspections: hist.length, last_inspect_date: s ? s.inspect_date : null, last_status: s ? s.status : null, follow_overdue: s ? s.follow_overdue : false };
+          const sv = db.surveys.filter((x) => x.kiosk_code === k.code).sort(sortSurveys);
+          const ls = sv[0] ? shapeSurvey(sv[0], false) : null;
+          return { ...clone(k), inspections: hist.length, last_inspect_date: s ? s.inspect_date : null, last_status: s ? s.status : null, follow_overdue: s ? s.follow_overdue : false,
+            surveys: sv.length, last_survey_id: ls ? ls.id : null, last_survey_seq: ls ? ls.seq_no : null, last_survey_date: ls ? ls.survey_date : null, last_survey_pass: ls ? ls.pass_count : null };
         }),
       };
     }

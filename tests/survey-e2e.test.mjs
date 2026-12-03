@@ -87,7 +87,7 @@ const crit = (page, n) => page.locator(`#survey-form [data-crit="c${n}"]`);
 
 async function sign(page, canvasSel, kind) {
   const c = page.locator(canvasSel);
-  await c.scrollIntoViewIfNeeded();
+  await c.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const b = await c.boundingBox();
   if (kind === 'mouse') {
     await page.mouse.move(b.x + 20, b.y + b.height * 0.6);
@@ -157,7 +157,7 @@ describe('แบบสำรวจสุขาภิบาลตู้น้ำ'
     // วันที่เริ่มต้นเป็นวันนี้ตามเวลาไทย + แสดงแบบไทย พ.ศ.
     assert.equal(await f.locator('input[name=survey_date]').inputValue(), today);
     assert.equal(await page.locator('#s-date-preview').innerText(), `วันที่สำรวจ ${td} เดือน ${TH_MONTHS_FULL[tm - 1]} พ.ศ. ${ty + 543}`);
-    assert.equal(await f.getByLabel('ชื่อผู้ประเมิน').inputValue(), 'นางสาวใจดี มีสุข');
+    assert.equal(await f.getByLabel('ชื่อผู้ประเมิน', { exact: true }).inputValue(), 'นางสาวใจดี มีสุข');
 
     // ส่งฟอร์มว่าง → แจ้งข้อผิดพลาด ไม่บันทึก
     await page.getByRole('button', { name: 'บันทึกแบบประเมิน' }).click();
@@ -499,6 +499,77 @@ print(json.dumps(out, ensure_ascii=False))`;
     assert.deepEqual(res, [404, 404, 0]);
     await page.goto(srv.base + '/#survey/view/1');
     await page.locator('#report-pages .form-error', { hasText: 'ไม่พบแบบประเมินนี้' }).waitFor();
+    await page.context().close();
+  });
+});
+
+describe('แบบสำรวจตามแบบฟอร์มกระดาษ: พิกัด X/Y และผู้ประเมิน 3 คน', () => {
+  test('เปิดจากทะเบียนตู้ กรอกพิกัด UTM ตามกระดาษ ลงชื่อผู้ประเมิน 3 คน และรายงานแสดงครบ', async () => {
+    const page = await newPage({ viewport: { width: 1280, height: 900 } });
+    await login(page, 'officer2', 'officer-pass-2', '#kiosks');
+    const kf = page.locator('#kiosk-form');
+    await kf.getByLabel('รหัสตู้').fill('PAPER-1');
+    await kf.getByLabel('สถานที่').fill('หมู่ 5 ซอย 4/1');
+    await page.getByRole('button', { name: 'เพิ่มเข้าทะเบียน' }).click();
+    const row = page.locator('#kiosk-list .kiosk-row', { hasText: 'PAPER-1' });
+    await row.waitFor();
+    assert.match(await row.innerText(), /ยังไม่มีแบบสำรวจสุขาภิบาล/);
+    await row.getByRole('button', { name: 'แบบสำรวจสุขาภิบาล' }).click();
+    const f = page.locator('#survey-form');
+    await f.waitFor({ state: 'visible' });
+    assert.equal(await f.locator('[name=kiosk_code]').inputValue(), 'PAPER-1');
+    assert.equal(await f.locator('[name=address]').inputValue(), 'หมู่ 5 ซอย 4/1');
+
+    // พิกัดตามแบบฟอร์มกระดาษ: X = 422664 Y = 882448 (UTM 47N) → ละติจูด/ลองจิจูด
+    await f.getByLabel('ระบุพิกัด X (UTM โซน 47N)').fill('422664');
+    await f.getByLabel('ระบุพิกัด Y (UTM โซน 47N)').fill('882448');
+    assert.equal(await f.locator('[name=lat]').inputValue(), '7.982672');
+    assert.equal(await f.locator('[name=lng]').inputValue(), '98.298263');
+    await page.locator('#s-map .pin-orange').waitFor({ state: 'attached' });
+    // กลับกัน: แตะแผนที่ → X/Y อัปเดต
+    const box = await page.locator('#s-map').boundingBox();
+    await page.mouse.click(box.x + box.width / 2 + 40, box.y + box.height / 2);
+    assert.notEqual(await f.locator('[name=utm_x]').inputValue(), '422664');
+    await f.getByLabel('ระบุพิกัด X (UTM โซน 47N)').fill('422664');
+    await f.getByLabel('ระบุพิกัด Y (UTM โซน 47N)').fill('882448');
+
+    await fillSurvey(page, { seq: '1', owner: 'นางขวัญตา ทดสอบ', moo: 5, soi: '4/1', fails: [1, 6] });
+    for (const [who, name] of [['assessee', 'นางขวัญตา ทดสอบ'], ['assessor', 'ผู้ประเมิน หนึ่ง'], ['assessor2', 'ผู้ประเมิน สอง'], ['assessor3', 'ผู้ประเมิน สาม']]) {
+      await page.locator(`#s-${who}-name`).fill(name);
+      await sign(page, `#s-${who}-pad`, 'mouse');
+    }
+    await page.getByRole('button', { name: 'บันทึกแบบประเมิน' }).click();
+    await page.locator('#survey-saved').waitFor({ state: 'visible' });
+    await page.getByRole('link', { name: 'ดูผลประเมิน' }).click();
+    await page.locator('#report-status', { hasText: 'หน้า A4' }).waitFor();
+    const report = norm(await page.locator('#report-pages').innerText());
+    assert.ok(report.includes('ระบุพิกัด X = 422664 Y = 882448'), 'รายงานต้องมีพิกัดตามแบบฟอร์มกระดาษ');
+    assert.ok(report.includes('รหัสตู้ PAPER-1'));
+    for (const n of ['ผู้ประเมิน หนึ่ง', 'ผู้ประเมิน สอง', 'ผู้ประเมิน สาม']) assert.ok(report.includes(n), n);
+    assert.equal(await page.locator('#report-pages .r-sig').count(), 4, 'ช่องลงชื่อ 4 ช่องตามแบบฟอร์มกระดาษ');
+    assert.equal(await page.locator('#report-pages .r-sig-box img').count(), 4);
+
+    // ทะเบียนตู้แสดงแบบสำรวจล่าสุด และลิงก์ไปดูผล
+    await page.goto(srv.base + '/#kiosks');
+    const row2 = page.locator('#kiosk-list .kiosk-row', { hasText: 'PAPER-1' });
+    await row2.getByText('แบบสำรวจสุขาภิบาล 1 ครั้ง').waitFor();
+    assert.match(await row2.innerText(), /ผ่าน 8\/10 ข้อ/);
+    await row2.getByRole('link', { name: 'ดูผลประเมิน' }).click();
+    await page.locator('#report-status', { hasText: 'หน้า A4' }).waitFor();
+
+    // จากหน้าตรวจตู้น้ำ → เปิดแบบสำรวจของตู้นั้นพร้อมข้อมูล
+    await page.goto(srv.base + '/#water');
+    await page.locator('#w-kiosk').fill('PAPER-2');
+    await page.locator('#w-location').fill('หน้าโรงเรียน');
+    await page.locator('#w-lat').fill('7.99');
+    await page.locator('#w-lng').fill('98.3');
+    await page.getByRole('button', { name: /เปิดแบบสำรวจสุขาภิบาลของตู้นี้/ }).click();
+    await f.waitFor({ state: 'visible' });
+    assert.equal(await f.locator('[name=kiosk_code]').inputValue(), 'PAPER-2');
+    assert.equal(await f.locator('[name=address]').inputValue(), 'หน้าโรงเรียน');
+    assert.equal(await f.locator('[name=lat]').inputValue(), '7.99');
+    assert.ok(Number(await f.locator('[name=utm_x]').inputValue()) > 400000);
+    assert.deepEqual(page.errors, []);
     await page.context().close();
   });
 });

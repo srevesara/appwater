@@ -530,6 +530,16 @@
     $('#water-form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
     wForm.kiosk_code.focus({ preventScroll: true });
   }
+  // เปิดแบบสำรวจสุขาภิบาล (แบบฟอร์มเต็ม) ของตู้ที่กำลังตรวจ พร้อมรหัสตู้ สถานที่ และพิกัด
+  $('#water-open-survey').addEventListener('click', () => {
+    const code = wForm.kiosk_code.value.trim().toUpperCase();
+    const lat = wForm.lat.value.trim(), lng = wForm.lng.value.trim();
+    const reg = state.kiosks.find((x) => x.code === code);
+    survey.startForKiosk({
+      code, location: wForm.location.value.trim() || (reg ? reg.location : ''),
+      lat: lat !== '' ? Number(lat) : reg ? reg.lat : null, lng: lng !== '' ? Number(lng) : reg ? reg.lng : null,
+    });
+  });
   $('#water-cancel-edit').addEventListener('click', () => { resetWaterForm(); toast('ยกเลิกการแก้ไขแล้ว', 'info', 2500); });
   $('#water-reset').addEventListener('click', resetWaterForm);
 
@@ -846,9 +856,15 @@
         el('span', { class: 'rec-sub', text: `${k.location}${k.lat !== null ? ` · ${k.lat}, ${k.lng}` : ' · ยังไม่มีพิกัด'}` }),
         el('span', { class: 'rec-sub' }, k.inspections
           ? [`มีประวัติตรวจ ${k.inspections} ครั้ง · ล่าสุด ${thaiDate(k.last_inspect_date)} `, statusBadge(k.last_status, k.follow_overdue)]
-          : el('span', { class: 'muted', text: 'ยังไม่มีประวัติตรวจ' }))),
+          : el('span', { class: 'muted', text: 'ยังไม่มีประวัติตรวจ' })),
+        el('span', { class: 'rec-sub' }, k.surveys
+          ? [`แบบสำรวจสุขาภิบาล ${k.surveys} ครั้ง · ล่าสุด ${thaiDate(k.last_survey_date)} `,
+            el('span', { class: `badge ${k.last_survey_pass === 10 ? 'st-pass' : 'st-follow'}`, text: `ผ่าน ${k.last_survey_pass}/10 ข้อ` }), ' ',
+            el('a', { href: `#survey/view/${k.last_survey_id}`, class: 'small' }, 'ดูผลประเมิน')]
+          : el('span', { class: 'muted', text: 'ยังไม่มีแบบสำรวจสุขาภิบาล' }))),
       el('div', { class: 'rec-actions' },
         el('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: () => startWaterForKiosk(k) }, 'ตรวจตู้นี้'),
+        el('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => survey.startForKiosk(k) }, 'แบบสำรวจสุขาภิบาล'),
         el('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => editKiosk(k) }, 'แก้ไข')))));
   }
 
@@ -1011,7 +1027,8 @@
   // ------------------------------------------------------------------
   const ctx = {
     api, toast, state, todayTH, showFieldErrors, setFormError, ensureAdmin, markAdminInactive,
-    refreshHome() { loadSummary(); if (survey) survey.loadSummary(); },
+    getKiosks: () => state.kiosks,
+    refreshHome() { loadSummary(); loadKiosks(); if (survey) survey.loadSummary(); },
   };
   resetWaterForm();
   resetChlorineForm();

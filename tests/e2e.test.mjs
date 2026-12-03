@@ -230,7 +230,10 @@ describe('หน้าเว็บ', () => {
     await page.locator('#water-count', { hasText: 'แสดง 1 รายการ' }).waitFor();
     await page.getByRole('searchbox', { name: 'ค้นหาประวัติตู้' }).fill('');
     await page.getByLabel('สถานะ', { exact: true }).selectOption('follow');
+    // รอผลของตัวกรองใหม่ (ผลค้นหาก่อนหน้าก็มี 1 รายการ จึงต้องรอให้เป็นตู้ CT-602)
+    await page.locator('#water-list .rec-title', { hasText: 'CT-602' }).waitFor();
     await page.locator('#water-count', { hasText: 'แสดง 1 รายการ' }).waitFor();
+    assert.equal(await page.locator('#water-list .record').count(), 1);
     assert.match(await page.locator('#water-list .rec-title').first().innerText(), /CT-602/);
 
     // ส่งออก CSV ตามรายการที่แสดง
