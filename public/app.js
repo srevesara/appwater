@@ -129,6 +129,9 @@
     $('#user-box').hidden = false;
     $('#user-name').textContent = state.user.display_name;
     $('#user-username').textContent = `บัญชี: ${state.user.username}`;
+    // อักษรแรกของชื่อ (ข้ามคำนำหน้า นาย/นาง/นางสาว) แสดงในวงกลมรูปผู้ใช้
+    const bareName = state.user.display_name.replace(/^(นางสาว|นาง|นาย|ดร\.|น\.ส\.)\s*/, '').trim() || state.user.username;
+    $('#user-avatar').textContent = Array.from(bareName)[0].toUpperCase();
     $('#home-name').textContent = state.user.display_name;
     $('#login-form').reset();
     setFormError('#login-error', '');
